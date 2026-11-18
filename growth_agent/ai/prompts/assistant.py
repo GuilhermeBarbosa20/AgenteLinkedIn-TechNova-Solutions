@@ -9,7 +9,7 @@ from growth_agent.ai.base import AIRequest
 from growth_agent.ai.guard import data_block
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 
-VERSION = "assistant-v3"
+VERSION = "assistant-v4"
 
 ROLE = (
     "És o assistente de marketing e vendas B2B desta aplicação. Respondes apenas com base nos dados internos "

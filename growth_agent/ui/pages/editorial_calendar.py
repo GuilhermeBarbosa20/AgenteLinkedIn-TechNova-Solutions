@@ -17,6 +17,7 @@ from growth_agent.constants import (
     PostType,
 )
 from growth_agent.db.models import ContentPost
+from growth_agent.linkedin.publisher import VISIBILITIES, publish_text
 from growth_agent.ui import components as ui
 from growth_agent.ui.context import AppContext, require_context
 from growth_agent.utils.dates import WEEKDAYS_PT, format_date, format_datetime, month_label, today_local
@@ -134,6 +135,45 @@ def _new_post_form(ctx: AppContext) -> None:
                 st.rerun()
 
 
+def _publish_section(ctx: AppContext, post: ContentPost) -> None:
+    """Publicação direta no LinkedIn: só para publicações aprovadas, com LinkedIn ligado e confirmação explícita."""
+    if post.status not in (PostStatus.APPROVED, PostStatus.SCHEDULED):
+        if post.status != PostStatus.PUBLISHED:
+            st.caption(":material/info: Para publicar diretamente no LinkedIn, aprova primeiro a publicação.")
+        return
+    if not ctx.linkedin.configured:
+        st.caption(":material/link_off: Publicação direta disponível depois de configurares o LinkedIn "
+                   "(docs/LINKEDIN_SETUP.md).")
+        return
+    if ctx.linkedin_token is None or not ctx.linkedin_sub:
+        st.caption(":material/link: Liga o LinkedIn em Definições → Conta para publicar diretamente.")
+        return
+    if st.button("Publicar no LinkedIn", type="primary", icon=":material/send:", key=f"cal_li_publish_{post.id}"):
+        _publish_dialog(ctx, post)
+
+
+@st.dialog("Publicar no LinkedIn", width="large")
+def _publish_dialog(ctx: AppContext, post: ContentPost) -> None:
+    st.text(post.content)
+    st.caption(f"{len(post.content)} caracteres")
+    visibility = st.radio("Visibilidade", list(VISIBILITIES), format_func=VISIBILITIES.get, horizontal=True)
+    confirmed = st.checkbox("Revi o texto e autorizo a publicação no meu perfil do LinkedIn.")
+    st.caption("A publicação fica visível de imediato e só pode ser editada ou apagada no próprio LinkedIn.")
+    c1, c2 = st.columns(2)
+    if c1.button("Publicar agora", type="primary", disabled=not confirmed):
+        def publish() -> str:
+            result = publish_text(ctx.linkedin_token, ctx.linkedin_sub, post.content, visibility=visibility)
+            ctx.services.content.change_status(post.id, PostStatus.PUBLISHED, published_date=today_local(),
+                                               published_url=result.url)
+            return result.url
+        ok, url = ui.run_action(ctx, publish, spinner="A publicar no LinkedIn…")
+        if ok:
+            ui.flash("Publicado no LinkedIn e marcado como publicado no calendário." + (f" Ligação: {url}" if url else ""))
+            st.rerun()
+    if c2.button("Cancelar"):
+        st.rerun()
+
+
 @st.dialog("Eliminar publicação")
 def _confirm_delete(ctx: AppContext, post: ContentPost) -> None:
     st.write(f"Tens a certeza de que queres eliminar «{post.title}»? As métricas registadas também serão eliminadas. "
@@ -169,7 +209,7 @@ def _detail(ctx: AppContext, post_id: int) -> None:
                        icon=":material/schedule:")
 
         editable = post.status not in (PostStatus.PUBLISHED, PostStatus.ARCHIVED)
-        tab_edit, tab_status, tab_copy, tab_metrics = st.tabs(["Editar", "Estado", "Copiar", "Métricas manuais"])
+        tab_edit, tab_status, tab_copy, tab_metrics = st.tabs(["Editar", "Estado", "Publicar / copiar", "Métricas manuais"])
         with tab_edit:
             if not editable:
                 st.info("Publicações publicadas ou arquivadas não podem ser editadas. Restaura-a para rascunho se "
@@ -223,7 +263,8 @@ def _detail(ctx: AppContext, post_id: int) -> None:
                         st.rerun()
             st.caption(f"Criada em {format_datetime(post.created_at)} · atualizada em {format_datetime(post.updated_at)}")
         with tab_copy:
-            st.caption("Copia o texto e publica-o manualmente no LinkedIn.")
+            _publish_section(ctx, post)
+            st.caption("Ou copia o texto e publica-o manualmente no LinkedIn.")
             st.code(post.content, language=None, wrap_lines=True)
         with tab_metrics:
             if post.status != PostStatus.PUBLISHED:

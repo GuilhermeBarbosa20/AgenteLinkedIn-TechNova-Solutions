@@ -36,7 +36,9 @@ def translate_validation_error(exc: ValidationError, labels: dict[str, str]) -> 
         label = labels.get(field, field or "Campo")
         kind = error.get("type", "")
         ctx = error.get("ctx", {}) or {}
-        if kind == "missing":
+        if kind == "value_error" and not field:  # regra que envolve vários campos (validador de modelo)
+            msg = str(ctx.get("error", "Dados inválidos."))
+        elif kind == "missing":
             msg = f"«{label}» é obrigatório."
         elif kind == "string_too_short":
             minimum = ctx.get("min_length", 1)

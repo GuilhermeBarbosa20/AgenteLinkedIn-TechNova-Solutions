@@ -1,4 +1,4 @@
-# CLAUDE.md — LinkedIn AI Growth Agent
+# CLAUDE.md — Growth Agent
 
 Contexto para sessões de desenvolvimento com agentes. A especificação completa está em `MASTER_PROMPT.md`; o
 estado atual em `docs/PROGRESS.md`.
@@ -7,7 +7,11 @@ estado atual em `docs/PROGRESS.md`.
 
 - Orçamento 0 €: sem APIs pagas, contas, cartões ou alojamento pago. Só software gratuito com licença verificada.
 - Funciona localmente e sem Internet; servidor só em `localhost`; sem CDN externos; sem telemetria.
-- Nada de LinkedIn: sem ligação, scraping, automatização de pedidos ou envio de mensagens/publicações.
+- LinkedIn só por vias oficiais e verificadas na documentação: ficheiros que o utilizador exporta, «Sign In with
+  LinkedIn using OpenID Connect» e «Share on LinkedIn» (publicar só com clique e confirmação explícitos). Nunca
+  scraping, pesquisa ou recolha de perfis de terceiros, pedidos de ligação ou mensagens automáticas. Não inventar
+  capacidades das APIs (as estatísticas por API não estão disponíveis para esta aplicação).
+- O token do LinkedIn vive só na memória da sessão (`st.session_state`); nunca em disco nem nos logs.
 - Honestidade: nunca apresentar dados fictícios como reais nem funcionalidades simuladas como implementadas;
   nunca mudar em silêncio para o modo de demonstração quando a IA local falha.
 - Sem credenciais no código. URL do Ollama restrito a endereços locais.
@@ -22,6 +26,11 @@ estado atual em `docs/PROGRESS.md`.
 - Novas tarefas de IA precisam de resposta em `ai/demo_responses.py`.
 - Erros de domínio: `services/errors.py` (mensagens prontas a mostrar). Na interface, usar `ui.run_action`.
 - Alterar o esquema: nova função em `db/migrations.py` e incrementar `SCHEMA_VERSION`.
+- Contas em `data/runtime/accounts.db` (`accounts/`); dados de cada conta em `data/runtime/users/<id>/`
+  (`demo.db`, `workspace.db`). A interface obtém tudo por `ui.context.get_context()`.
+- Limpar estado de páginas com `ui.reset_page_state()` (nunca `st.session_state.clear()`: termina a sessão).
+- Perfis `company` e `person`: prompts e verificações têm de funcionar com os dois (`voice_rule`,
+  `message_rules(profile_type)`).
 
 ## Comandos
 
@@ -39,4 +48,5 @@ Ao alterar um prompt: incrementar a versão (`content-v3` → `content-v4`), cor
 relatório anterior em `docs/evaluations/`.
 
 Dados de execução em `data/runtime/` (ignorado pelo Git). `GROWTH_AGENT_DEBUG=1` faz as páginas relançarem
-exceções (usado nos testes).
+exceções (usado nos testes). Credenciais do LinkedIn só no `.env` do utilizador (ver `docs/LINKEDIN_SETUP.md`);
+os testes do LinkedIn usam respostas HTTP simuladas.

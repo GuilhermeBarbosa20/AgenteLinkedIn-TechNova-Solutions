@@ -1,8 +1,8 @@
-# Requisitos do produto — LinkedIn AI Growth Agent
+# Requisitos do produto — Growth Agent
 
 ## Visão
 
-Dar a qualquer PME B2B um "copiloto" de crescimento no LinkedIn que liga marketing e vendas num único percurso,
+Dar a profissionais e PME B2B um "copiloto" de crescimento no LinkedIn que liga marketing e vendas num único percurso,
 com IA que acelera o trabalho sem substituir o julgamento humano, regras transparentes e respeito pelos dados.
 
 ## Utilizadores-alvo
@@ -12,6 +12,7 @@ com IA que acelera o trabalho sem substituir o julgamento humano, regras transpa
 | Fundador / diretor comercial de PME | Mais reuniões qualificadas com pouco tempo | Não sabe a quem dar prioridade nem tem tempo para escrever |
 | Marketeer generalista | Presença consistente no LinkedIn | Falta de estratégia e de tempo para produzir |
 | Comercial júnior / SDR | Saber o que fazer a seguir | Listas desorganizadas e seguimentos esquecidos |
+| Profissional (marca pessoal / procura de emprego) | Ser visto por quem contrata e manter a rede ativa | Não sabe o que publicar, quando, nem o que resultou |
 
 ## Problemas que o produto resolve
 
@@ -41,6 +42,11 @@ com IA que acelera o trabalho sem substituir o julgamento humano, regras transpa
 | Dashboard | Must | Métricas com definições formais |
 | Assistente IA | Should | Só leitura, com fontes |
 | Definições e dados | Should | Exportar, eliminar, repor demo, qualidade da IA |
+| Contas locais | Must | Dados separados por conta; eliminação da conta |
+| Perfil pessoal | Must | Mesmos módulos, voz em nome próprio |
+| Importação do LinkedIn (ficheiros oficiais) | Must | Perfil, publicações, ligações, estatísticas |
+| Análise LinkedIn | Should | Plano diário/semanal, desempenho, hashtags, rede |
+| Entrar com LinkedIn / Publicar | Could | APIs oficiais gratuitas; opcionais; dependem da aplicação do utilizador |
 
 ## Critérios de aceitação
 
@@ -82,9 +88,20 @@ com IA que acelera o trabalho sem substituir o julgamento humano, regras transpa
 ### Assistente
 - Responde apenas com dados internos, mostra as fontes e não altera registos.
 
+### Contas e LinkedIn
+- **Dado** um email errado ou uma palavra-passe errada, **então** a mensagem é a mesma (não revela se a conta existe).
+- **Dado** 5 tentativas falhadas, **então** a conta fica bloqueada 5 minutos.
+- **Dado** um primeiro acesso, **então** escolho perfil manual (pessoal/empresa), importação do LinkedIn ou demonstração.
+- **Dado** o ZIP oficial do LinkedIn, **quando** importo, **então** emails, data de nascimento e moradas não são guardados.
+- **Dado** menos de 2 publicações num dia da semana, **então** esse dia não é apresentado como «melhor dia».
+- **Dado** um regresso do LinkedIn com `state` inválido ou reutilizado, **então** nenhuma sessão é iniciada.
+- **Dado** um email do LinkedIn igual ao de uma conta existente, **então** a conta não é associada automaticamente.
+- **Dado** uma publicação aprovada, **quando** carrego em «Publicar no LinkedIn», **então** tenho de confirmar antes do envio.
+
 ### Transversais
 - Sem Ollama, a aplicação continua utilizável no modo de demonstração identificado.
 - Erros comuns mostram mensagens úteis, sem detalhes técnicos.
+- Sem credenciais do LinkedIn, tudo funciona exceto Entrar com LinkedIn e Publicar.
 
 ## Métricas de sucesso do produto (a medir na fase de validação)
 

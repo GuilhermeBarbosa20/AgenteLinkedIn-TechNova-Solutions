@@ -1,4 +1,4 @@
-# Plano (Etapa A) — LinkedIn AI Growth Agent
+# Plano (Etapa A) — Growth Agent
 
 Registo da descoberta e do planeamento que orientaram a implementação. Data: 18/11/2026.
 

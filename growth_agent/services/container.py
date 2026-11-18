@@ -13,6 +13,8 @@ from growth_agent.services.content_service import ContentService
 from growth_agent.services.crm_service import CRMService
 from growth_agent.services.dashboard_service import DashboardService
 from growth_agent.services.generation_log import GenerationLogService
+from growth_agent.services.insights_service import InsightsService
+from growth_agent.services.linkedin_data_service import LinkedInDataService
 from growth_agent.services.message_service import MessageService
 from growth_agent.services.profile_service import ProfileService
 from growth_agent.services.prospect_service import ProspectService
@@ -33,6 +35,8 @@ class Services:
     messages: MessageService
     dashboard: DashboardService
     assistant: AssistantService
+    linkedin: LinkedInDataService
+    insights: InsightsService
 
 
 def build_services(db: Database, config: AppConfig | None = None) -> Services:
@@ -47,8 +51,10 @@ def build_services(db: Database, config: AppConfig | None = None) -> Services:
     messages = MessageService(db, profile, prospects, crm, field_limit=limit)
     dashboard = DashboardService(db, settings)
     assistant = AssistantService(db, profile, strategy, content, prospects, crm, messages, field_limit=limit)
+    linkedin = LinkedInDataService(db, prospects)
+    insights = InsightsService(profile, strategy, content, linkedin, field_limit=limit)
     return Services(db, profile, settings, generations, strategy, content, prospects, crm, messages, dashboard,
-                    assistant)
+                    assistant, linkedin, insights)
 
 
 def build_engine(config: AppConfig, services: Services) -> AIEngine:

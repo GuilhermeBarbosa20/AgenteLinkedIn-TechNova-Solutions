@@ -1,4 +1,4 @@
-"""LinkedIn AI Growth Agent — MVP local de marketing e prospeção B2B com IA."""
+"""Growth Agent — MVP local de marca pessoal, marketing e prospeção B2B no LinkedIn, com IA."""
 
-__version__ = "0.1.0"
-APP_NAME = "LinkedIn AI Growth Agent"
+__version__ = "0.3.0"
+APP_NAME = "Growth Agent"

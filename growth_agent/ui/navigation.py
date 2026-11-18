@@ -11,10 +11,11 @@ PAGES: dict[str, st.Page] = {}
 # (chave/url, título, ícone, secção)
 PAGE_DEFS: list[tuple[str, str, str, str]] = [
     ("dashboard", "Dashboard", ":material/dashboard:", "Início"),
-    ("perfil", "Perfil empresarial", ":material/apartment:", "Início"),
+    ("perfil", "Perfil", ":material/badge:", "Início"),
     ("estrategia", "Estratégia IA", ":material/insights:", "Marketing"),
     ("conteudos", "Criador de conteúdos", ":material/edit_note:", "Marketing"),
     ("calendario", "Calendário editorial", ":material/calendar_month:", "Marketing"),
+    ("linkedin", "Análise LinkedIn", ":material/monitoring:", "Marketing"),
     ("prospecao", "Prospeção B2B", ":material/travel_explore:", "Vendas"),
     ("mensagens", "Mensagens comerciais", ":material/mail:", "Vendas"),
     ("crm", "CRM", ":material/view_kanban:", "Vendas"),
@@ -30,6 +31,7 @@ def _renderers() -> dict[str, Callable[[], None]]:
         crm,
         dashboard,
         editorial_calendar,
+        linkedin_insights,
         messages,
         profile,
         prospects,
@@ -43,6 +45,7 @@ def _renderers() -> dict[str, Callable[[], None]]:
         "estrategia": strategy.render,
         "conteudos": content.render,
         "calendario": editorial_calendar.render,
+        "linkedin": linkedin_insights.render,
         "prospecao": prospects.render,
         "mensagens": messages.render,
         "crm": crm.render,

@@ -10,9 +10,9 @@ from growth_agent.ai.guard import data_block
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 from growth_agent.constants import MESSAGE_TRANSFORMS, MESSAGE_TYPE_LABELS
 
-VERSION_GENERATE = "message-v3"
-VERSION_ALTERNATIVES = "message-alt-v3"
-VERSION_TRANSFORM = "message-transform-v3"
+VERSION_GENERATE = "message-v6"
+VERSION_ALTERNATIVES = "message-alt-v6"
+VERSION_TRANSFORM = "message-transform-v6"
 
 ROLE = (
     "És um profissional de vendas B2B consultivas. Escreves mensagens curtas, respeitosas e personalizadas, "
@@ -21,10 +21,10 @@ ROLE = (
 
 MESSAGE_RULES = (
     "Regras obrigatórias para mensagens comerciais:\n"
-    "- Escreves em nome da empresa vendedora. A descrição e as necessidades do potencial cliente dizem respeito "
-    "ao cliente, nunca à empresa vendedora.\n"
+    "- Escreves em nome do perfil (a empresa vendedora ou a própria pessoa, num perfil pessoal). A descrição e as "
+    "necessidades do destinatário dizem-lhe respeito a ele, nunca a quem escreve.\n"
     "- Começa com «Olá, <primeiro nome do contacto>.» quando o nome é conhecido (ou «Olá.» se não for) e termina "
-    "com uma despedida curta seguida do nome da empresa vendedora.\n"
+    "com uma despedida curta seguida do nome do perfil.\n"
     "- Usa apenas a informação disponível sobre o potencial cliente; não inventes acontecimentos, notícias, "
     "publicações, conquistas ou detalhes pessoais.\n"
     "- Não sugiras familiaridade, relação prévia ou conversas anteriores, a não ser que constem do histórico "
@@ -32,13 +32,29 @@ MESSAGE_RULES = (
     "- As necessidades identificadas são notas internas da equipa comercial: apresenta-as como hipóteses ou "
     "desafios comuns no setor (por exemplo, «Muitas empresas de logística enfrentam…»), nunca como algo que o "
     "cliente disse, mencionou ou que foi observado.\n"
-    "- Não te apresentes com um nome próprio, porque não sabes quem vai enviar a mensagem: escreve, por exemplo, "
-    "«Escrevo-lhe da <empresa vendedora>».\n"
+    "{identity_rule}\n"
     "- Não prometas resultados nem uses números que não estejam nos dados.\n"
+    "- Nunca deixes marcadores por preencher (como «XYZ», «[Nome]» ou «<empresa>»).\n"
     "- Máximo de 900 caracteres, um único pedido claro e uma despedida simples.\n"
-    "- Assina apenas com o nome da empresa vendedora.\n"
+    "- Assina apenas com o nome do perfil.\n"
     "- Devolve apenas o texto da mensagem."
 )
+
+COMPANY_IDENTITY_RULE = (
+    "- Perfil de empresa: não te apresentes com um nome próprio, porque não sabes quem vai enviar a mensagem; "
+    "apresenta a empresa pelo nome que consta do perfil."
+)
+PERSON_IDENTITY_RULE = (
+    "- Perfil pessoal: escreves em nome próprio. Apresenta-te com o nome e o título profissional do perfil. Não "
+    "escrevas em nome de uma empresa, marca ou «solução» e não inventes nomes de empresas; fala da tua experiência "
+    "e competências."
+)
+
+
+def message_rules(profile_type: str) -> str:
+    return MESSAGE_RULES.format(identity_rule=PERSON_IDENTITY_RULE if profile_type == "person"
+                                else COMPANY_IDENTITY_RULE)
+
 
 TYPE_GUIDANCE: dict[str, str] = {
     "intro": "Primeira abordagem: apresenta brevemente a empresa vendedora, liga a oferta a uma necessidade identificada e propõe uma conversa curta.",
@@ -84,15 +100,31 @@ def _variables(profile: Mapping[str, Any], prospect: Mapping[str, Any], brief: M
     }
 
 
+# Perfil pessoal: a pessoa escreve em nome próprio, de acordo com os seus objetivos profissionais
+# (procurar trabalho, clientes ou alargar a rede), e não em nome de uma empresa.
+PERSON_TYPE_GUIDANCE: dict[str, str] = {
+    **TYPE_GUIDANCE,
+    "intro": "Primeira abordagem em nome próprio: apresenta-te com o nome e o título profissional do perfil, liga a "
+             "tua experiência a um interesse ou necessidade do destinatário e, conforme os objetivos profissionais, "
+             "propõe uma conversa curta (por exemplo, sobre oportunidades ou colaboração).",
+    "meeting_proposal": "Proposta de conversa em nome próprio: objetivo concreto ligado aos teus objetivos "
+                        "profissionais, duração curta e duas opções de agenda genéricas (sem datas inventadas).",
+}
+
+
+
 def _base_prompt(profile, prospect, brief, interactions, field_limit) -> list[str]:  # noqa: ANN001
+    person = profile.get("profile_type") == "person"
+    guidance = (PERSON_TYPE_GUIDANCE if person else TYPE_GUIDANCE)[brief["message_type"]]
     return [
         profile_block(profile, field_limit * 2),
         data_block("potencial_cliente", prospect_text(prospect), field_limit),
         data_block("historico_interacoes", history_text(interactions), field_limit),
         data_block("contexto_adicional", brief.get("extra_context") or "(nenhum)", field_limit),
-        f"Tipo de mensagem: {MESSAGE_TYPE_LABELS[brief['message_type']]}. {TYPE_GUIDANCE[brief['message_type']]}",
+        f"Tipo de mensagem: {MESSAGE_TYPE_LABELS[brief['message_type']]}. {guidance}",
         f"Objetivo da abordagem: {brief.get('objective')}. Tom: {brief.get('tone') or 'Profissional'}.",
-        MESSAGE_RULES,
+        message_rules(profile.get("profile_type", "company"))
+        + "\n- Não uses formatação Markdown (asteriscos, negrito): o LinkedIn não a interpreta.",
     ]
 
 
@@ -145,7 +177,7 @@ def build_transform(profile, prospect, text: str, operation: str, interactions, 
         data_block("historico_interacoes", history_text(interactions), field_limit),
         data_block("mensagem_atual", text, field_limit),
         instruction_text,
-        MESSAGE_RULES,
+        message_rules(profile.get("profile_type", "company")),
     ])
     return AIRequest(
         task="message.transform",

@@ -1,6 +1,9 @@
 """Ponto de entrada da aplicação Streamlit.
 
 Executar com:  streamlit run app.py
+
+Fluxo: regresso do LinkedIn (se existir) → sessão (entrar/criar conta) → arranque da primeira vez →
+aplicação com navegação lateral.
 """
 
 from __future__ import annotations
@@ -11,7 +14,7 @@ import os
 import streamlit as st
 
 st.set_page_config(
-    page_title="LinkedIn AI Growth Agent",
+    page_title="Growth Agent",
     page_icon=":material/trending_up:",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -22,35 +25,49 @@ from growth_agent.db import DatabaseBusyError  # noqa: E402
 from growth_agent.db.migrations import SchemaVersionError  # noqa: E402
 from growth_agent.ui import components as ui  # noqa: E402
 from growth_agent.ui import navigation  # noqa: E402
-from growth_agent.ui.context import get_context, get_store  # noqa: E402
-from growth_agent.ui.pages import onboarding  # noqa: E402
+from growth_agent.ui.context import current_user, get_context  # noqa: E402
+from growth_agent.ui.pages import auth, onboarding  # noqa: E402
 
 logger = logging.getLogger("growth_agent.app")
+
+
+def _fatal(message: str) -> None:
+    st.error(message)
+    st.stop()
 
 
 def main() -> None:
     st.logo(str(PROJECT_ROOT / "assets" / "logo.svg"), size="large",
             icon_image=str(PROJECT_ROOT / "assets" / "logo-icon.svg"))
     try:
+        if auth.handle_oauth_callback():
+            st.rerun()
+        user = current_user()
+        if user is None:
+            auth.render()
+            return
+        if not user.onboarding_done:
+            onboarding.render(user)
+            return
         ctx = get_context()
     except DatabaseBusyError as exc:
-        st.error(exc.user_message)
-        st.stop()
+        _fatal(exc.user_message)
+        return
     except SchemaVersionError as exc:
-        st.error(str(exc))
-        st.stop()
+        _fatal(str(exc))
+        return
     except Exception:  # erro inesperado ao abrir os dados: mensagem útil, detalhe no log
         logger.exception("Falha ao iniciar a aplicação")
-        st.error("Não foi possível abrir os dados da aplicação. Verifica se tens permissões na pasta de dados e "
-                 "consulta o ficheiro app.log para mais detalhes.")
-        st.stop()
-
-    if ctx is None:
-        onboarding.render(get_store())
+        if os.environ.get("GROWTH_AGENT_DEBUG") == "1":
+            raise
+        _fatal("Não foi possível abrir os dados da aplicação. Verifica se tens permissões na pasta de dados e "
+               "consulta o ficheiro app.log para mais detalhes.")
         return
 
     pages = navigation.build_pages()
     page = st.navigation(pages, position="sidebar", expanded=True)
+    if st.session_state.pop(onboarding.GO_PROFILE_KEY, False):
+        navigation.go("perfil")
     ui.sidebar(ctx)
     try:
         page.run()

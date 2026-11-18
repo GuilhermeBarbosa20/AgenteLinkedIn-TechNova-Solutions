@@ -183,6 +183,16 @@ def _paragraph_count(length: str) -> int:
     return {"short": 2, "medium": 3, "long": 5}.get(length, 3)
 
 
+# Perfil pessoal: primeira pessoa do singular.
+_PERSON_INTROS = {
+    **_TYPE_INTROS,
+    "commercial": "Sobre «{topic}»: no meu trabalho começo sempre pelo problema, e só depois pela ferramenta.",
+    "service": "Como trabalho «{topic}».",
+    "news": "Uma novidade que quero partilhar: «{topic}».",
+    "thought_leadership": "A minha opinião sobre «{topic}»: é sobretudo uma questão de gestão, e não apenas de tecnologia.",
+}
+
+
 def _build_post(v: Vars, hook_key: str | None = None) -> str:
     topic = str(v.get("topic") or "transformação digital").strip().rstrip(".")
     company = v.get("company") or "nossa empresa"
@@ -191,7 +201,8 @@ def _build_post(v: Vars, hook_key: str | None = None) -> str:
     post_type = v.get("post_type") or "educational"
     if post_type == "carousel":
         return _build_carousel(v)
-    hook = _HOOKS[hook_key] if hook_key else _TYPE_INTROS.get(post_type, _TYPE_INTROS["educational"]).format(
+    intros = _PERSON_INTROS if v.get("is_person") else _TYPE_INTROS
+    hook = _HOOKS[hook_key] if hook_key else intros.get(post_type, intros["educational"]).format(
         topic=topic, company=company)
     paragraphs = [p.format(pain=_lower_first(pains[0]), service=_lower_first(services[0]))
                   for p in _BODY[: _paragraph_count(v.get("length") or "medium")]]
@@ -312,9 +323,15 @@ def _message(v: Vars, variant: int = 0) -> str:
     need = _need_phrase(prospect)
     target = prospect.get("company_name") or "a vossa empresa"
     if mtype == "intro":
-        body = [
+        presentation = (
+            f"Chamo-me {company}{', ' + _lower_first(v['headline']) if v.get('headline') else ''}. Trabalho em "
+            f"áreas como {_lower_first(services[0])} e {_lower_first(services[-1])}."
+            if v.get("is_person") else
             f"Sou da {company}. Trabalhamos com PME em áreas como {_lower_first(services[0])} e "
-            f"{_lower_first(services[-1])}.",
+            f"{_lower_first(services[-1])}."
+        )
+        body = [
+            presentation,
             need,
             f"Faria sentido uma conversa de 20 minutos para perceber se podemos ser úteis à {target}?",
         ]
@@ -409,7 +426,81 @@ def assistant_answer(v: Vars) -> str:
     return "\n".join(lines)
 
 
+# --- Análises do LinkedIn --------------------------------------------------------------------------
+
+_PLAN_TYPES = ["educational", "tip", "storytelling", "thought_leadership", "carousel", "service", "authority"]
+_PLAN_ANGLES = [
+    ("{t}: sinais de alerta", "Quantas destas situações reconhece na sua equipa?"),
+    ("{t}: 3 erros comuns", "O erro mais caro raramente é o mais visível."),
+    ("{t}: como começar sem parar a operação", "Começar pequeno também é estratégia."),
+    ("{t}: uma lição aprendida", "Há uma lição que demorei a aceitar."),
+    ("{t}: mitos e factos", "Nem tudo o que se diz sobre este tema é verdade."),
+    ("{t}: checklist rápida", "Guarde esta lista para a próxima reunião de equipa."),
+    ("{t}: perguntas antes de investir", "Antes de decidir, vale a pena perguntar."),
+]
+
+
+def _pct(value: float) -> str:
+    return f"{value:+.0f}%"
+
+
+def insights_plan(v: Vars) -> dict[str, Any]:
+    count = max(1, int(v.get("count") or 3))
+    pillars = [p for p in v.get("pillars") or [] if p] or _services(v)
+    stats = v.get("stats") or {}
+    best_tags = [h["tag"] for h in stats.get("hashtags", []) if h.get("vs", 0) > 0][:2]
+    items = []
+    for i in range(count):
+        topic = pillars[i % len(pillars)]
+        theme, hook = _PLAN_ANGLES[i % len(_PLAN_ANGLES)]
+        from_data = bool(best_tags) and i % 2 == 0
+        items.append({
+            "theme": theme.format(t=topic),
+            "post_type": _PLAN_TYPES[i % len(_PLAN_TYPES)],
+            "objective": "Reforçar autoridade" if i % 3 else "Gerar conversas comerciais",
+            "hook": hook,
+            "reason": (f"Os teus posts com {', '.join(best_tags)} tiveram desempenho acima da média." if from_data
+                       else f"Liga o pilar «{pillars[i % len(pillars)]}» a um formato diferente para variar."),
+            "origin": "dados" if from_data else "perfil",
+        })
+    return {"items": items, "notes": [
+        "Plano gerado com modelos de texto fixos (modo de demonstração, sem IA).",
+        "As datas são atribuídas pela aplicação aos melhores dias da semana segundo as tuas estatísticas.",
+    ]}
+
+
+def insights_performance(v: Vars) -> str:
+    stats = v.get("stats") or {}
+    if not stats:
+        return "Ainda não há estatísticas importadas para analisar."
+    label = stats.get("metric_label", "impressões")
+    lines = ["**O que os dados mostram**",
+             f"- {stats.get('posts_with_metric')} publicações com dados; média de {stats.get('average', 0):.0f} {label}."]
+    best = stats.get("best") or []
+    if best:
+        lines.append(f"- A melhor publicação ({best[0]['date']}) teve {best[0]['value']} {label}.")
+    tags = stats.get("hashtags") or []
+    up = [h for h in tags if h["vs"] > 0]
+    down = [h for h in tags if h["vs"] < 0]
+    days = stats.get("weekdays") or []
+    if days:
+        lines.append(f"- Melhor dia: {days[0]['day']} ({_pct(days[0]['vs'])} face à média; poucas publicações por dia "
+                     "tornam esta conclusão frágil).")
+    lines += ["", "**Hashtags a manter, testar ou abandonar**"]
+    lines += [f"- Manter {h['tag']} ({_pct(h['vs'])}, {h['posts']} publicações)." for h in up[:3]] or [
+        "- Ainda não há hashtags com dados suficientes (mínimo 2 publicações cada)."]
+    lines += [f"- Rever {h['tag']} ({_pct(h['vs'])})." for h in down[:2]]
+    lines += ["", "**Próximas 3 experiências**",
+              "- Repetir o formato da melhor publicação com um tema diferente.",
+              "- Publicar no melhor dia identificado durante 3 semanas e comparar.",
+              "- Testar uma publicação mais curta com uma pergunta no fim.",
+              "", "_Modo de demonstração: análise feita com regras fixas a partir dos números, sem IA._"]
+    return "\n".join(lines)
+
+
 RESPONDERS: dict[str, Callable[[Vars], Any]] = {
+    "insights.plan": insights_plan,
+    "insights.performance": insights_performance,
     "strategy.generate": strategy,
     "content.generate": content_generate,
     "content.alternatives": content_alternatives,

@@ -65,7 +65,54 @@ Instalação do Ollama 0.40.16 e do `qwen2.5:7b`. Avaliação com 13–15 pedido
   nas publicações, assinalados pela aplicação.
 - **Pormenores corrigidos no browser:** vírgula decimal no tempo de geração; próximos seguimentos ordenados por data.
 
+## v0.3.0 — 18/11/2026 — Contas, perfil pessoal e LinkedIn
+
+Pedido: página de entrada com contas; no primeiro acesso, perfil pessoal/empresa manual ou ligação ao LinkedIn;
+a IA analisa o perfil e as publicações, sugere hashtags, cria publicações diárias/semanais e ajuda a encontrar
+pessoas. Antes de implementar, verificou-se a documentação oficial do LinkedIn:
+
+- **Possível e gratuito:** «Sign In with LinkedIn using OpenID Connect» (nome, email, foto) e «Share on LinkedIn»
+  (publicar em nome do membro); exportação oficial dos dados e das estatísticas pelo próprio utilizador.
+- **Não disponível:** estatísticas das publicações por API (só organizações aprovadas), pesquisa de pessoas e
+  pedidos de ligação por API. Automatizar o LinkedIn viola o Contrato de Utilizador.
+- **Decisão:** fase A (contas, perfil pessoal, importação dos ficheiros oficiais, análises) e fase B (login e
+  publicação oficiais, opcionais). A rede é ordenada a partir das ligações exportadas; as pesquisas são apenas
+  ligações para o utilizador abrir. O nome passou a «Growth Agent», porque o LinkedIn não permite o nome dele em
+  aplicações de terceiros.
+
+### Iteração 8 — Perfil pessoal com o modelo real
+- **Testado:** mensagens e publicações com um perfil pessoal (profissional à procura de oportunidades).
+- **Aprendido:** as regras escritas para empresas levavam o modelo a inventar uma empresa para a pessoa
+  («Análise e Automatização», «empresa XYZ») e a deixar marcadores por preencher.
+- **Mudou (prompts v4–v6):** regras de identidade separadas para empresa («Escrevo-lhe da <empresa>») e pessoa
+  (primeira pessoa, sem empresa inventada), voz do perfil em todos os prompts e nova verificação de marcadores
+  por preencher («[nome]», «XYZ»).
+
+### Iteração 9 — Plano de publicações e estatísticas
+- **Testado:** plano com a IA real sem estatísticas importadas e com poucas publicações.
+- **Aprendido:** o modelo marcava temas com origem «dados» sem haver dados; um único post numa terça-feira
+  bastava para a terça ser «o melhor dia».
+- **Mudou:** a origem «dados» passa a «perfil» de forma determinística quando não há estatísticas; os melhores
+  dias e hashtags exigem pelo menos 2 publicações, senão usa-se terça a quinta-feira e isso é dito na interface.
+
+### Iteração 10 — Revisão no browser
+- **Aprendido:** limpar o estado ao mudar de espaço ou repor dados terminava a sessão; cartões do arranque com
+  altura fixa cortavam texto; o setor vinha preenchido com o primeiro da lista; rótulos e botões cortados.
+- **Mudou:** `reset_page_state()` preserva a sessão; cartões com altura automática; setor vazio com indicação;
+  rótulos mais curtos («Melhor publicação»).
+
+### Iteração 11 — Avaliação v6 (perfil de empresa)
+- **Resultado:** 15/15 tarefas, assistente 3/3 correto, sem remetentes inventados nem Markdown nas publicações.
+  Persistem termos de PT-BR («planilhas», «engajamento») e uma oferta «gratuito» nas alternativas (assinalados).
+- **Aprendido (não corrigido nesta versão):** uma alternativa de mensagem afirma «algo que já resolvemos para a
+  Transluz Logística» — experiência inventada com o próprio destinatário — e as verificações não a detetam; outra
+  mensagem apresenta necessidades importadas como certezas («entendo que enfrenta…»). Candidato a nova
+  verificação determinística («já resolvemos/ajudámos/trabalhámos com …»). Até lá, a aprovação humana é a
+  salvaguarda.
+
 ## Próximas iterações (planeadas)
 
+- Testar o login e a publicação com uma aplicação real no LinkedIn Developer Portal.
+- Testar a importação com um ZIP e um XLSX reais do LinkedIn.
 - Teste de usabilidade com 2–3 pessoas (USABILITY_TEST.md) e registo dos resultados aqui.
 - Comparação de modelos locais em PT-PT.

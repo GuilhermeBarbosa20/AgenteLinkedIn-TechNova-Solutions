@@ -244,6 +244,13 @@ def _score_role(facts: ProspectFacts, icp: ICP) -> tuple[float, str, str]:
     return 0.0, NO_MATCH, f"«{facts.contact_role}» não corresponde aos cargos decisores definidos."
 
 
+def role_match(role: str, target_roles: list[str]) -> tuple[float, str]:
+    """Correspondência pública de cargos (1 = cargo-alvo, 0,5 = cargo de direção, 0 = nenhuma)."""
+    icp = ICP(sectors=[], sizes=[], regions=[], roles=target_roles, needs_reference="")
+    factor, _status, detail = _score_role(ProspectFacts(contact_role=role), icp)
+    return factor, detail
+
+
 def _score_needs(facts: ProspectFacts, icp: ICP) -> tuple[float, str, str]:
     if not facts.needs.strip():
         return 0.0, MISSING, "Não há necessidades identificadas para este potencial cliente."

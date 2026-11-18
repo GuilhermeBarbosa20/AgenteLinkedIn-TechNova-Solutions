@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from growth_agent.constants import (
     CompanySize,
@@ -42,6 +44,9 @@ class _Clean(BaseModel):
 
 
 PROFILE_LABELS: dict[str, str] = {
+    "profile_type": "Tipo de perfil",
+    "headline": "Título profissional",
+    "skills": "Competências",
     "name": "Nome da empresa",
     "sector": "Setor de atividade",
     "description": "Descrição do negócio",
@@ -61,8 +66,37 @@ PROFILE_LABELS: dict[str, str] = {
     "competitors": "Principais concorrentes",
 }
 
+# Etiquetas para um perfil pessoal (profissional à procura de trabalho, clientes ou rede).
+PERSON_PROFILE_LABELS: dict[str, str] = {
+    **PROFILE_LABELS,
+    "name": "Nome",
+    "sector": "Área profissional",
+    "description": "Resumo profissional",
+    "products_services": "Competências e serviços que ofereces",
+    "value_proposition": "Proposta de valor pessoal",
+    "competitive_advantages": "Experiência e diferenciais",
+    "geographic_market": "Localização e mercado",
+    "target_audience": "Quem queres alcançar",
+    "target_sectors": "Setores de interesse",
+    "target_sizes": "Dimensão das empresas de interesse",
+    "target_regions": "Regiões de interesse",
+    "target_roles": "Cargos que queres contactar",
+    "commercial_goals": "Objetivos profissionais",
+    "customer_pains": "Problemas que resolves",
+    "competitors": "Referências do setor",
+}
+
+
+def profile_labels(profile_type: str) -> dict[str, str]:
+    return PERSON_PROFILE_LABELS if profile_type == "person" else PROFILE_LABELS
+
 
 class CompanyProfileIn(_Clean):
+    """Perfil de empresa ou pessoal. Num perfil pessoal, a dimensão e os cargos-alvo são opcionais."""
+
+    profile_type: Literal["company", "person"] = "company"
+    headline: str = Field(default="", max_length=220)
+    skills: list[str] = Field(default_factory=list, max_length=50)
     name: str = Field(min_length=2, max_length=120)
     sector: str = Field(min_length=2, max_length=120)
     description: str = Field(min_length=20, max_length=2000)
@@ -72,21 +106,33 @@ class CompanyProfileIn(_Clean):
     geographic_market: str = Field(min_length=2, max_length=300)
     target_audience: str = Field(min_length=10, max_length=1000)
     target_sectors: list[str] = Field(min_length=1, max_length=20)
-    target_sizes: list[CompanySize] = Field(min_length=1, max_length=4)
+    target_sizes: list[CompanySize] = Field(default_factory=list, max_length=4)
     target_regions: list[str] = Field(min_length=1, max_length=20)
-    target_roles: list[str] = Field(min_length=1, max_length=20)
+    target_roles: list[str] = Field(default_factory=list, max_length=20)
     commercial_goals: str = Field(default="", max_length=1000)
     tone: str = Field(default="Profissional", min_length=2, max_length=40)
     post_language: str = Field(default="Português (Portugal)", min_length=2, max_length=40)
     customer_pains: str = Field(default="", max_length=1500)
     competitors: str = Field(default="", max_length=800)
 
-    @field_validator("target_sectors", "target_regions", "target_roles", mode="before")
+    @field_validator("target_sectors", "target_regions", "target_roles", "skills", mode="before")
     @classmethod
     def _lists(cls, value: object) -> object:
         if isinstance(value, list):
             return _clean_list([str(v) for v in value])
         return value
+
+    @model_validator(mode="after")
+    def _company_requirements(self) -> CompanyProfileIn:
+        if self.profile_type == "company":
+            missing = []
+            if not self.target_sizes:
+                missing.append("indica pelo menos uma dimensão das empresas pretendidas")
+            if not self.target_roles:
+                missing.append("indica pelo menos um cargo decisor")
+            if missing:
+                raise ValueError("Num perfil de empresa, " + " e ".join(missing) + ".")
+        return self
 
     @field_validator("target_sizes", mode="before")
     @classmethod

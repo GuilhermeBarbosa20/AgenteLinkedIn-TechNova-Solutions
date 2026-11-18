@@ -10,9 +10,9 @@ from growth_agent.ai.guard import data_block
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 from growth_agent.constants import CONTENT_TRANSFORMS, POST_LENGTH_LABELS, POST_TYPE_LABELS
 
-VERSION_GENERATE = "content-v3"
-VERSION_ALTERNATIVES = "content-alt-v3"
-VERSION_TRANSFORM = "content-transform-v3"
+VERSION_GENERATE = "content-v4"
+VERSION_ALTERNATIVES = "content-alt-v4"
+VERSION_TRANSFORM = "content-transform-v4"
 VERSION_HASHTAGS = "hashtags-v1"
 
 ROLE = (

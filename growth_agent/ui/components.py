@@ -39,6 +39,16 @@ def show_flash() -> None:
         getattr(st, kind if kind in {"success", "warning", "info", "error"} else "info")(message, icon=icon)
 
 
+_KEEP_KEYS = {"auth_user_id", "linkedin_session", _FLASH_KEY}
+
+
+def reset_page_state() -> None:
+    """Limpa o estado das páginas (ex.: ao mudar de espaço), mantendo a sessão do utilizador e as mensagens."""
+    for key in list(st.session_state):
+        if key not in _KEEP_KEYS and not str(key).startswith("set_"):
+            del st.session_state[key]
+
+
 def set_pending(key: str, value: Any) -> None:
     """Define o valor de um widget na próxima execução (os widgets não podem ser alterados depois de criados)."""
     st.session_state.setdefault(_PENDING_KEY, {})[key] = value
@@ -102,10 +112,10 @@ def empty_state(title: str, text: str, *, page: str | None = None, link_label: s
 def require_profile(ctx: AppContext) -> None:
     if ctx.services.profile.get() is None:
         empty_state(
-            "Configura primeiro o perfil empresarial",
+            "Configura primeiro o teu perfil",
             "O perfil é o contexto de todas as recomendações da IA e do Lead Scoring. Demora poucos minutos.",
             page="perfil",
-            link_label="Ir para o perfil empresarial",
+            link_label="Ir para o perfil",
             icon=":material/apartment:",
         )
         st.stop()
@@ -200,8 +210,15 @@ def ai_spinner_text(ctx: AppContext, action: str) -> str:
 # --- Barra lateral ---------------------------------------------------------------------------------
 
 def sidebar(ctx: AppContext) -> None:
+    from growth_agent.ui.context import end_session  # importação local: evita ciclo com o contexto
+
     with st.sidebar:
-        st.caption("Protótipo local · marketing e prospeção B2B")
+        name_col, out_col = st.columns([3, 1], vertical_alignment="center")
+        name_col.markdown(f"**{escape_markdown(ctx.user.display_name)}**")
+        if out_col.button("", icon=":material/logout:", key="sidebar_logout", help="Terminar sessão"):
+            end_session()
+            st.rerun()
+        st.caption("Protótipo local · LinkedIn, marketing e prospeção")
         if ctx.is_demo_workspace:
             st.warning("Dados fictícios de demonstração", icon=":material/science:")
         else:
@@ -214,7 +231,9 @@ def sidebar(ctx: AppContext) -> None:
         else:
             st.error("IA local indisponível", icon=":material/cloud_off:")
             st.caption(status.message)
+        if ctx.linkedin_token is not None:
+            st.success("LinkedIn ligado nesta sessão", icon=":material/link:")
         navigation.link("definicoes", "Alterar nas Definições", ":material/tune:")
-        st.caption("Sem ligação ao LinkedIn · nada é publicado ou enviado automaticamente.")
+        st.caption("Nada é publicado nem enviado sem a tua confirmação explícita.")
         if ctx.store.last_error:
             st.warning(ctx.store.last_error, icon=":material/warning:")

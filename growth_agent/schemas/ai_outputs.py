@@ -136,3 +136,53 @@ class HashtagSuggestions(BaseModel):
             seen.add(key)
             tags.append(f"#{tag}")
         return tags[:10]
+
+
+_POST_TYPE_ALIASES = {
+    "educativa": "educational", "educativo": "educational", "comercial": "commercial", "storytelling": "storytelling",
+    "caso de estudo": "case_study", "dica": "tip", "dica profissional": "tip", "lideranca de opiniao":
+    "thought_leadership", "opiniao": "thought_leadership", "servico": "service", "apresentacao de servico": "service",
+    "novidade": "news", "divulgacao de novidade": "news", "autoridade": "authority", "carrossel": "carousel",
+}
+_POST_TYPES = {"educational", "commercial", "storytelling", "case_study", "tip", "thought_leadership", "service",
+               "news", "authority", "carousel"}
+
+
+class PlanItem(BaseModel):
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
+
+    theme: str = Field(min_length=3, max_length=200)
+    post_type: str = "educational"
+    objective: str = Field(default="", max_length=200)
+    hook: str = Field(default="", max_length=300)
+    reason: str = Field(default="", max_length=500)
+    origin: Literal["dados", "perfil", "ia"] = "ia"
+
+    @field_validator("post_type", mode="before")
+    @classmethod
+    def _post_type(cls, value: object) -> str:
+        text = normalize(str(value or "")).replace(" ", "_")
+        if text in _POST_TYPES:
+            return text
+        alias = _POST_TYPE_ALIASES.get(normalize(str(value or "")))
+        return alias or "educational"
+
+    @field_validator("origin", mode="before")
+    @classmethod
+    def _origin(cls, value: object) -> str:
+        text = normalize(str(value or ""))
+        if "dado" in text or "data" in text or "estatist" in text:
+            return "dados"
+        if "perfil" in text or "profile" in text:
+            return "perfil"
+        return "ia"
+
+
+class ContentPlanOutput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[PlanItem] = Field(min_length=1, max_length=30)
+    notes: list[str] = Field(default_factory=list, max_length=5)
+
+    _cap_items = field_validator("items", mode="before")(_cap_list(30))
+    _cap_notes = field_validator("notes", mode="before")(_cap_list(5))

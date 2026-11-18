@@ -1,10 +1,16 @@
-# Roadmap — LinkedIn AI Growth Agent
+# Roadmap — Growth Agent
 
 ## Fase 1 — MVP local (concluída)
 
 Aplicação e IA locais; perfil, estratégia, conteúdos, calendário; prospeção por CSV com Lead Scoring explicável;
-mensagens com aprovação humana; CRM; dashboard; assistente; modo de demonstração; 223 testes automáticos;
-IA local verificada com `qwen2.5:7b` em três iterações de prompts.
+mensagens com aprovação humana; CRM; dashboard; assistente; modo de demonstração; IA local verificada com
+`qwen2.5:7b` em três iterações de prompts.
+
+## Fase 1b — Contas, perfil pessoal e LinkedIn oficial (concluída localmente)
+
+Contas locais com dados separados; perfil pessoal ou de empresa; importação dos ficheiros oficiais do LinkedIn;
+plano de publicações, desempenho, hashtags e rede; Entrar com LinkedIn e Publicar (APIs oficiais gratuitas,
+opcionais, ainda por testar com credenciais reais); 286 testes automáticos.
 
 ## Fase 2 — Validação com utilizadores (próximos 1–2 meses)
 
@@ -16,7 +22,8 @@ IA local verificada com `qwen2.5:7b` em três iterações de prompts.
 
 ## Fase 3 — Produto empresarial
 
-- Autenticação real e contas de empresa; separação de dados por organização.
+- Autenticação de servidor (sessões persistentes, recuperação de palavra-passe, 2FA) e contas de empresa com
+  vários utilizadores; separação de dados por organização.
 - Perfis e permissões (comercial, marketing, gestor).
 - Base de dados de servidor (PostgreSQL) e migrações com Alembic.
 - Infraestrutura de produção, monitorização, cópias de segurança e registo de auditoria.
@@ -27,8 +34,8 @@ IA local verificada com `qwen2.5:7b` em três iterações de prompts.
 ## Fase 4 — SaaS comercial
 
 - Subscrições e faturação.
-- Integrações **autorizadas**: APIs oficiais do LinkedIn apenas com as permissões e programas de parceiros
-  aplicáveis (a confirmar na documentação oficial), CRM existentes (HubSpot, Pipedrive), calendários, email.
+- Integrações **autorizadas**: estatísticas e páginas de empresa do LinkedIn só através dos programas oficiais
+  (Community Management API, sujeita a aprovação), CRM existentes (HubSpot, Pipedrive), calendários, email.
 - Gestão de equipas, metas e relatórios avançados.
 - Escalabilidade e multi-região.
 

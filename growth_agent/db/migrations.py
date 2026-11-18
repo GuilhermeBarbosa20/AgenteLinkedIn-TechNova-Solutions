@@ -3,7 +3,7 @@
 Mecanismo simples e explícito: a versão do esquema fica em ``PRAGMA user_version`` e cada
 migração é uma função numerada. Para alterar o esquema no futuro, acrescenta-se uma
 função ``_migrate_to_N`` e incrementa-se ``SCHEMA_VERSION``. Alembic foi considerado,
-mas é desproporcionado para uma base de dados local de utilizador único.
+mas é desproporcionado para bases de dados locais (uma por conta e por espaço).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from sqlalchemy import Connection, Engine
 
 from growth_agent.db.models import Base
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class SchemaVersionError(RuntimeError):
@@ -25,8 +25,27 @@ def _migrate_to_1(conn: Connection) -> None:
     Base.metadata.create_all(conn)
 
 
+def _columns(conn: Connection, table: str) -> set[str]:
+    return {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+
+
+def _migrate_to_2(conn: Connection) -> None:
+    """Perfil pessoal/empresa e dados importados do LinkedIn (ligações e publicações)."""
+    existing = _columns(conn, "company_profile")
+    additions = {
+        "profile_type": "VARCHAR(10) NOT NULL DEFAULT 'company'",
+        "headline": "VARCHAR(220) NOT NULL DEFAULT ''",
+        "skills": "JSON NOT NULL DEFAULT '[]'",
+    }
+    for column, definition in additions.items():
+        if column not in existing:
+            conn.exec_driver_sql(f"ALTER TABLE company_profile ADD COLUMN {column} {definition}")
+    Base.metadata.create_all(conn)  # cria apenas as tabelas novas (network_contact, linkedin_post)
+
+
 MIGRATIONS: dict[int, Callable[[Connection], None]] = {
     1: _migrate_to_1,
+    2: _migrate_to_2,
 }
 
 

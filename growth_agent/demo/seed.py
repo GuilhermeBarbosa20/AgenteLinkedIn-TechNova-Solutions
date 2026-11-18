@@ -31,7 +31,9 @@ from growth_agent.db.models import (
     ContentPost,
     Interaction,
     LeadScore,
+    LinkedInPost,
     MarketingStrategy,
+    NetworkContact,
     Opportunity,
     OpportunityHistory,
     PostMetric,
@@ -189,6 +191,36 @@ DEMO_POSTS: list[tuple] = [
      "Como fazemos", PostStatus.ARCHIVED, None, 60, "Sessão de esclarecimento sobre automatização", None),
 ]
 
+# Publicações «importadas» do LinkedIn (FICTÍCIAS): dias atrás, texto, impressões, interações
+DEMO_LINKEDIN_POSTS: list[tuple[int, str, int, int]] = [
+    (68, "Três sinais de que um processo deve ser automatizado. #Automatização #PME", 1420, 61),
+    (64, "Porque é que a digitalização falha quando começa pela ferramenta. #TransformaçãoDigital", 980, 33),
+    (57, "Checklist: antes de contratar software à medida. #PME #SoftwareÀMedida", 1650, 74),
+    (51, "Bastidores: como organizamos um projeto por fases. #Equipa", 610, 19),
+    (44, "Da folha de cálculo ao sistema integrado, em 5 passos. #Automatização #Indústria", 2210, 96),
+    (38, "IA aplicada a PME: onde faz sentido começar (e onde não). #IA #PME", 1890, 88),
+    (30, "Novidade: novo serviço de integração de sistemas. #TransformaçãoDigital", 540, 14),
+    (23, "Erros comuns em projetos de digitalização. #Automatização #Indústria", 1730, 79),
+    (17, "Como medir o tempo perdido em tarefas manuais. #PME #Produtividade", 1310, 52),
+    (9, "Uma opinião: a tecnologia é o meio, não o objetivo. #TransformaçãoDigital", 870, 27),
+]
+
+# Ligações de 1.º grau «importadas» (FICTÍCIAS): nome, empresa, cargo, dias desde a ligação
+DEMO_NETWORK: list[tuple[str, str, str, int]] = [
+    ("Beatriz Couto", "Moldes Atlântico (fictícia)", "Diretora de Operações", 400),
+    ("Tiago Ramos", "LogiNorte Transportes (fictícia)", "Diretor de Informática", 250),
+    ("Carla Mendes", "Agro Douro Alimentar (fictícia)", "Gestora de Transformação Digital", 180),
+    ("Ricardo Neves", "Metalúrgica Serra (fictícia)", "Administrador", 900),
+    ("Joana Pires", "Consultora Independente", "Consultora de Marketing", 60),
+    ("André Faria", "Têxteis do Ave (fictícia)", "Diretor Financeiro", 330),
+    ("Mariana Lopes", "Clínica Boa Saúde (fictícia)", "Diretora Clínica", 500),
+    ("Pedro Antunes", "Componentes Lis (fictícia)", "Diretor de Produção", 120),
+    ("Sara Monteiro", "Distribuição Centro (fictícia)", "Responsável de Compras", 45),
+    ("Hugo Teixeira", "Software Aberto (fictícia)", "Programador Sénior", 700),
+    ("Luísa Correia", "Indústria Vouga (fictícia)", "Diretora de Operações", 30),
+    ("Nuno Barros", "Universidade (fictícia)", "Professor Auxiliar", 1200),
+]
+
 
 def _at(day: date, hour: int = 10) -> datetime:
     """Data/hora local convertida para UTC sem fuso (formato da base de dados)."""
@@ -318,6 +350,16 @@ def seed_demo_data(db: Database, *, today: date | None = None) -> None:
             status=MessageStatus.DRAFT, provider="demo", model="respostas-predefinidas", prompt_version="message-v1",
             created_at=_at(today - timedelta(days=1)),
         ))
+
+        for i, (ago, text, impressions, engagements) in enumerate(DEMO_LINKEDIN_POSTS):
+            s.add(LinkedInPost(
+                post_key=f"activity:demo{i}", url=f"https://www.linkedin.example/feed/update/demo-{i}",
+                published_on=today - timedelta(days=ago), text=text, impressions=impressions,
+                engagements=engagements, source="demo",
+            ))
+        for name, company, position, ago in DEMO_NETWORK:
+            s.add(NetworkContact(full_name=name, company=company, position=position, profile_url="",
+                                 connected_on=today - timedelta(days=ago)))
 
 
 def _ctx(prospect: Prospect) -> dict:

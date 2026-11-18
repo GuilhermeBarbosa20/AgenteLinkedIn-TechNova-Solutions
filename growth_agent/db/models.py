@@ -43,7 +43,12 @@ class CompanyProfile(TimestampMixin, Base):
     __tablename__ = "company_profile"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # "company" (empresa) ou "person" (perfil pessoal/profissional)
+    profile_type: Mapped[str] = mapped_column(String(10), default="company", server_default="company",
+                                              nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    headline: Mapped[str] = mapped_column(String(220), default="", server_default="", nullable=False)
+    skills: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
     sector: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     products_services: Mapped[str] = mapped_column(Text, nullable=False)
@@ -346,6 +351,42 @@ class AIGeneration(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 
+class NetworkContact(Base):
+    """Ligação de 1.º grau importada do ficheiro oficial «Obter uma cópia dos seus dados» do LinkedIn.
+
+    Só se guardam os campos necessários (o email das ligações é ignorado, por minimização de dados).
+    """
+
+    __tablename__ = "network_contact"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    company: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    position: Mapped[str] = mapped_column(String(250), default="", nullable=False)
+    profile_url: Mapped[str] = mapped_column(String(300), default="", nullable=False, index=True)
+    connected_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    prospect_id: Mapped[int | None] = mapped_column(ForeignKey("prospect.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class LinkedInPost(TimestampMixin, Base):
+    """Publicação do próprio utilizador, importada do LinkedIn (texto e/ou estatísticas exportadas)."""
+
+    __tablename__ = "linkedin_post"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    post_key: Mapped[str] = mapped_column(String(120), default="", nullable=False, index=True)
+    url: Mapped[str] = mapped_column(String(400), default="", nullable=False)
+    published_on: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    text: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    impressions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    engagements: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reactions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    comments: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    shares: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source: Mapped[str] = mapped_column(String(30), default="", nullable=False)
+
+
 class ApplicationSetting(Base):
     """Configuração do negócio (pesos e limiares do Lead Scoring), por espaço de dados."""
 
@@ -371,5 +412,7 @@ ALL_MODELS: list[type[Base]] = [
     AIConversation,
     AIMessage,
     AIGeneration,
+    NetworkContact,
+    LinkedInPost,
     ApplicationSetting,
 ]

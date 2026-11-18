@@ -170,6 +170,14 @@ def false_familiarity(text: str) -> list[str]:
     return list(found.values())
 
 
+_PLACEHOLDER_RE = re.compile(r"\bXYZ\b|\[[^\]\n]{1,40}\]|<[^>\n]{1,40}>|\bEmpresa X\b|\bNome Apelido\b")
+
+
+def placeholders(text: str) -> list[str]:
+    """Marcadores que o modelo deixou por preencher (ex.: «XYZ», «[Nome]», «<empresa>»)."""
+    return list(dict.fromkeys(_PLACEHOLDER_RE.findall(text)))
+
+
 def english_words(text: str) -> list[str]:
     tokens = re.findall(r"[a-z]+", text.lower())
     found = sorted({t for t in tokens if t in ENGLISH_WORDS})
@@ -194,6 +202,11 @@ def invented_sender(text: str, context: str) -> list[str]:
 
 
 def _common_checks(report: QualityReport, text: str, context: str) -> None:
+    marks = [m for m in placeholders(text) if m not in context]
+    if marks:
+        report.warnings.append(QualityWarning(
+            "placeholder", "O texto tem marcadores por preencher: " + ", ".join(f"«{m}»" for m in marks)
+            + ". Substitui-os ou retira-os."))
     offers = unsupported_offers(text, context)
     if offers:
         report.warnings.append(QualityWarning(
@@ -258,6 +271,10 @@ def check_post(text: str, *, context: str, char_limit: int, max_hashtags: int) -
 
 def check_message(text: str, *, context: str, char_limit: int, has_contact_history: bool) -> QualityReport:
     report = QualityReport(characters=len(text), emojis=len(_EMOJI_RE.findall(text)))
+    if re.search(r"\*\*|__", text):
+        report.warnings.append(QualityWarning(
+            "markdown", "A mensagem tem formatação Markdown (ex.: **negrito**) que o LinkedIn não interpreta: retira "
+            "os asteriscos."))
     if not has_contact_history:
         phrases = false_familiarity(text)
         if phrases:

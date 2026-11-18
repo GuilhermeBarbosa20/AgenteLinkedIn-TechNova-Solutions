@@ -9,14 +9,15 @@ from growth_agent.ai.base import AIRequest
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 
 TASK = "strategy.generate"
-VERSION = "strategy-v3"
+VERSION = "strategy-v4"
 
 ROLE = (
-    "És um estratega sénior de marketing B2B especializado em LinkedIn. Crias estratégias de conteúdo "
-    "realistas, coerentes com o perfil da empresa e executáveis por uma PME com recursos limitados."
+    "És um estratega sénior de marketing B2B e de marca pessoal no LinkedIn. Crias estratégias de conteúdo "
+    "realistas, coerentes com o perfil (empresa ou pessoa) e executáveis com recursos limitados."
 )
 
-INSTRUCTIONS = """Com base exclusivamente no perfil da empresa, propõe uma estratégia de marketing para o LinkedIn.
+INSTRUCTIONS = """Com base exclusivamente no perfil, propõe uma estratégia de presença no LinkedIn (marketing da
+empresa ou marca pessoal, conforme o tipo de perfil).
 
 Para cada recomendação indica:
 - "title": título curto, descritivo e específico (por exemplo, «Automatização na prática»), nunca genérico

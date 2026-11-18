@@ -124,10 +124,43 @@ def test_system_prompt_contains_rules():
 def test_message_prompt_forbids_sender_names_and_familiarity():
     from growth_agent.ai.prompts import messages as message_prompt
 
-    assert "Não te apresentes com um nome próprio" in message_prompt.MESSAGE_RULES
-    assert "nunca como algo que o cliente disse" in message_prompt.MESSAGE_RULES
-    assert "Escreves em nome da empresa vendedora" in message_prompt.MESSAGE_RULES
-    assert message_prompt.VERSION_GENERATE == "message-v3"
+    company = message_prompt.message_rules("company")
+    person = message_prompt.message_rules("person")
+    assert "não te apresentes com um nome próprio" in company
+    assert "nunca como algo que o cliente disse" in company
+    assert "Escreves em nome do perfil" in company
+    # Perfil pessoal: em nome próprio, sem inventar empresas (falha observada com o modelo real)
+    assert "não inventes nomes de empresas" in person and "não te apresentes com um nome próprio" not in person
+    assert "{identity_rule}" not in company + person
+    assert message_prompt.VERSION_GENERATE == "message-v6"
+
+
+def test_placeholders_are_flagged():
+    from growth_agent.services import quality_checks as qc
+
+    assert qc.placeholders("Escrevo-lhe da empresa XYZ. Cumprimentos, [Nome]") == ["XYZ", "[Nome]"]
+    report = qc.check_message("Escrevo-lhe da empresa XYZ.", context="", char_limit=1000, has_contact_history=True)
+    assert any(w.kind == "placeholder" for w in report.warnings)
+    assert any(w.kind == "markdown" for w in qc.check_message("**Olá**", context="", char_limit=1000,
+                                                              has_contact_history=True).warnings)
+
+
+def test_plan_origin_cannot_claim_data_without_statistics(services, profile):
+    from growth_agent.ai.base import AIProvider, ProviderResponse, ProviderStatus
+    from growth_agent.ai.engine import AIEngine
+
+    class FakeRealAI(AIProvider):
+        name, is_real_ai = "local", True
+        model = "falso"
+
+        def status(self) -> ProviderStatus:
+            return ProviderStatus(True, "local", "falso", "ok")
+
+        def complete(self, request: AIRequest) -> ProviderResponse:
+            return ProviderResponse('{"items": [{"theme": "Tema concreto", "origin": "dados"}]}', "falso", 1)
+
+    plan = services.insights.generate_plan(AIEngine(FakeRealAI()), posts_per_week=1, weeks=1)
+    assert plan.data.items[0].origin == "perfil"
 
 
 def test_generic_strategy_titles_are_replaced_by_description():

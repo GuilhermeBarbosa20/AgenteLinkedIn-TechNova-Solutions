@@ -10,7 +10,7 @@ from growth_agent.ai.guard import data_block
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 from growth_agent.ai.prompts.messages import prospect_text
 
-VERSION = "score-explain-v1"
+VERSION = "score-explain-v2"
 
 ROLE = "És um analista comercial B2B. Explicas pontuações de forma clara para uma equipa de vendas."
 

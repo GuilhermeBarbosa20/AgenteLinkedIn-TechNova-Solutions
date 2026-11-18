@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -36,9 +36,12 @@ def _set_sqlite_pragmas(dbapi_connection, _connection_record) -> None:  # noqa: 
 
 
 class Database:
-    """Encapsula o motor SQLAlchemy de um ficheiro SQLite (um por espaço de dados)."""
+    """Encapsula o motor SQLAlchemy de um ficheiro SQLite (um por espaço de dados de cada utilizador).
 
-    def __init__(self, path: Path) -> None:
+    ``upgrade_fn`` permite reutilizar a mesma ligação para outras bases de dados (ex.: contas).
+    """
+
+    def __init__(self, path: Path, upgrade_fn: Callable[[Engine], int] = upgrade) -> None:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         url = URL.create("sqlite", database=str(path))
@@ -48,7 +51,7 @@ class Database:
         )
         event.listen(self.engine, "connect", _set_sqlite_pragmas)
         self._sessionmaker = sessionmaker(self.engine, expire_on_commit=False)
-        self.schema_version = upgrade(self.engine)
+        self.schema_version = upgrade_fn(self.engine)
 
     @contextmanager
     def session(self) -> Iterator[Session]:

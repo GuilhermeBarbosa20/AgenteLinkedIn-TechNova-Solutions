@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib
 import socket
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,19 +58,28 @@ def check_data() -> bool:
         print(f"{FAIL} Sem permissão de escrita em {directory}: {exc}")
         return False
     try:
-        db = open_workspace(directory, Workspace.DEMO)
+        from growth_agent.accounts.service import AccountService
         from growth_agent.services.container import build_services
 
-        services = build_services(db)
-        print(f"{OK} Base de dados de demonstração: {services.prospects.count()} potenciais clientes, "
-              f"esquema v{db.schema_version}")
-        db.dispose()
+        accounts = AccountService(directory / "accounts.db")
+        print(f"{OK} Base de dados de contas: {accounts.count()} conta(s)")
+        accounts.db.dispose()
+        with tempfile.TemporaryDirectory() as tmp:  # verifica a criação da demonstração sem tocar nos dados reais
+            db = open_workspace(Path(tmp), Workspace.DEMO)
+            services = build_services(db)
+            print(f"{OK} Dados de demonstração: {services.prospects.count()} potenciais clientes, "
+                  f"{services.linkedin.counts()['posts']} publicações LinkedIn fictícias, esquema v{db.schema_version}")
+            db.dispose()
     except Exception as exc:  # noqa: BLE001
-        print(f"{FAIL} Não foi possível abrir a base de dados de demonstração: {exc}")
+        print(f"{FAIL} Não foi possível abrir as bases de dados: {exc}")
         return False
     config = default_store().load()
-    print(f"{OK} Modo de IA configurado: {config.ai_mode.value} · espaço: "
-          f"{config.workspace.value if config.workspace else 'por escolher'}")
+    print(f"{OK} Modo de IA configurado: {config.ai_mode.value}")
+    from growth_agent.linkedin.oauth import LinkedInSettings
+
+    linkedin = LinkedInSettings.from_env()
+    print(f"{OK if linkedin.configured else WARN} LinkedIn (Entrar/Publicar): "
+          + ("configurado" if linkedin.configured else "não configurado (opcional; ver docs/LINKEDIN_SETUP.md)"))
     for name in ("potenciais_clientes_demo.csv", "potenciais_clientes_com_erros.csv"):
         path = ROOT / "data" / "demo" / name
         print(f"{OK if path.is_file() else FAIL} Ficheiro de demonstração {name}")
@@ -101,7 +111,7 @@ def check_ollama() -> None:
 
 
 def main() -> int:
-    print("Verificação do ambiente — LinkedIn AI Growth Agent\n")
+    print("Verificação do ambiente — Growth Agent\n")
     ok = check_python() and check_packages()
     if ok:
         ok = check_data()

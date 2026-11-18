@@ -1,9 +1,18 @@
-# Arquitetura — LinkedIn AI Growth Agent
+# Arquitetura — Growth Agent
 
 ## Visão geral
 
-Aplicação monolítica local em camadas, com uma única dependência externa opcional (o serviço Ollama, também
-local).
+Aplicação monolítica local em camadas, com contas locais e duas dependências opcionais: o serviço Ollama
+(local) e as APIs oficiais do LinkedIn (login OpenID Connect e publicação, só se o utilizador as configurar).
+
+```
+Pedido ─► app.py
+            ├─ regresso do LinkedIn? (?code&state) ─► linkedin/flow ─► accounts (state, conta) ─► sessão
+            ├─ sem sessão ─────────────► ui/pages/auth (entrar / criar conta / Entrar com LinkedIn)
+            ├─ arranque por fazer ─────► ui/pages/onboarding (manual pessoal/empresa · importar · demonstração)
+            └─ sessão + arranque feito ► AppContext(conta, espaço, BD da conta, serviços, IA, token em memória)
+                                         └─► st.navigation ─► páginas
+```
 
 ```
 ┌──────────────────────────── Interface (Streamlit) ────────────────────────────┐
@@ -13,13 +22,16 @@ local).
 ┌──────────────▼────────────── Regras de negócio ─────────────▼─────────────────┐
 │ services/: profile · strategy · content · prospect · csv_import · scoring ·    │
 │ message · crm · dashboard · assistant · settings · generation_log · data_mgmt │
+│ linkedin_data · insights                                                       │
 └───────┬─────────────────────────────┬─────────────────────────────┬──────────┘
         │ SQLAlchemy (ORM)            │ AIRequest                    │ Pydantic
-┌───────▼────────┐        ┌───────────▼────────────┐        ┌──────▼──────────┐
-│ db/ (SQLite)   │        │ ai/engine → provider   │        │ schemas/        │
-│ demo.db        │        │  LocalAIProvider ──HTTP──► Ollama (localhost)     │
-│ workspace.db   │        │  DemoAIProvider (predef.)│       │ entradas e IA   │
-└────────────────┘        └────────────────────────┘        └─────────────────┘
+┌───────▼──────────────┐  ┌───────────▼────────────┐        ┌──────▼──────────┐
+│ db/ (SQLite)         │  │ ai/engine → provider   │        │ schemas/        │
+│ users/<id>/demo.db   │  │  LocalAIProvider ──HTTP──► Ollama (localhost)     │
+│ users/<id>/workspace │  │  DemoAIProvider (predef.)│       │ entradas e IA   │
+│ accounts.db          │  └────────────────────────┘        └─────────────────┘
+└──────────────────────┘
+linkedin/: export_import (ZIP/XLSX/CSV, sem rede) · oauth + publisher ──HTTPS──► api.linkedin.com (opcional)
 ```
 
 Regras: as páginas não contêm SQL, prompts nem regras de negócio; os serviços não importam Streamlit; a IA
@@ -40,6 +52,12 @@ nunca escreve na base de dados — só o utilizador grava, aprova ou altera regi
 | `ai/guard.py` | Blocos de dados delimitados, remoção de marcadores, truncagem. |
 | `ai/prompts/` | Prompts por tarefa, com identificador de versão. |
 | `services/` | Um serviço por módulo; `container.py` compõe-nos. |
+| `accounts/` | Contas (`accounts.db`): scrypt, bloqueio após 5 tentativas, `state` OAuth de uso único (10 min), ligação ao LinkedIn. |
+| `linkedin/export_import.py` | Leitura em memória do ZIP oficial (perfil, experiência, competências, ligações, publicações) e das estatísticas (XLSX/CSV), com limites contra ficheiros maliciosos. |
+| `linkedin/oauth.py`, `flow.py` | OpenID Connect (autorização, troca do código, `userinfo`) e regresso do LinkedIn à aplicação. |
+| `linkedin/publisher.py` | Publicação de texto (`POST /v2/ugcPosts`) com erros traduzidos. |
+| `services/linkedin_data_service.py` | Importação para a BD da conta, desempenho, hashtags, dias, comprimento, ordenação da rede, ligações de pesquisa. |
+| `services/insights_service.py` | Plano de publicações (IA + datas determinísticas), rascunhos no calendário, análise de desempenho pela IA. |
 | `demo/seed.py` | Dados fictícios com datas relativas. |
 | `workspace.py` | Abrir/semear espaços e repor a demonstração. |
 | `ui/` | Contexto partilhado, componentes, navegação e páginas. |
@@ -52,7 +70,9 @@ Ver README.md (secção «Estrutura»).
 
 | Entidade | Campos principais | Relações |
 |---|---|---|
-| CompanyProfile | nome, setor, descrição, serviços, ICP (setores, dimensões, regiões, cargos), dores, tom | 1—N MarketingStrategy |
+| CompanyProfile | tipo (empresa/pessoal), nome, título, competências, setor, descrição, serviços, ICP (setores, dimensões, regiões, cargos), dores, tom | 1—N MarketingStrategy |
+| LinkedInPost | chave, URL, data, texto, impressões, interações, reações, comentários, partilhas, origem | — |
+| NetworkContact | nome, empresa, cargo, URL do perfil, data da ligação | N—1 Prospect (SET NULL) |
 | MarketingStrategy | versão, ativa, conteúdo (JSON validado), fornecedor, modelo, versão do prompt | N—1 perfil (cascata) |
 | ContentPost | título, conteúdo, tipo, objetivo, pilar, estado, data planeada/publicada, origem | 1—N PostMetric |
 | PostMetric | data, impressões, reações, comentários (manuais, ≥ 0) | N—1 publicação (cascata) |
@@ -72,7 +92,13 @@ publicação, «Perdido» exige motivo, mensagem aprovada/enviada exige data de 
 métricas não negativas. Datas/hora em UTC; datas de calendário em hora local (Europe/Lisbon).
 
 **Evolução do esquema:** `PRAGMA user_version` + funções numeradas em `db/migrations.py`; uma BD criada por uma
-versão mais recente é recusada com mensagem clara.
+versão mais recente é recusada com mensagem clara. Esquema atual: v2 (perfil pessoal, publicações e rede do
+LinkedIn); a migração v1 → v2 acrescenta colunas sem perder dados.
+
+**Contas (`accounts.db`, separada):** `UserAccount` (email único opcional, nome, hash scrypt opcional,
+`linkedin_sub` único opcional, tipo de perfil, espaço ativo, arranque feito, tentativas falhadas, bloqueio) e
+`OAuthState` (valor, finalidade «login»/«connect», conta, criação, usado). Cada conta tem a sua pasta
+`users/<id>/` com as bases de dados de demonstração e de trabalho; eliminar a conta apaga a pasta.
 
 ## Fluxos principais
 
@@ -89,6 +115,24 @@ versão mais recente é recusada com mensagem clara.
    `consistency_warnings()` avisa se a resposta os contradiz. Os factos operacionais nunca dependem só do modelo.
 6. **Estratégia**: resposta validada por esquema; títulos genéricos («Pilar editorial 1») são substituídos de forma
    determinística por um título derivado da descrição; avisos de PT-BR, inglês e números na pré-visualização.
+7. **Conta e sessão**: criar conta / entrar → `AccountService` → id da conta em `st.session_state` → a primeira
+   vez, arranque (manual, importação ou demonstração) → `AppContext` abre a BD da conta. Recarregar a página
+   termina a sessão (não há cookies de sessão).
+8. **Entrar com LinkedIn**: `state` aleatório gravado → LinkedIn → regresso com `code` + `state` → `state`
+   consumido (uso único, mesmo em erro) → troca do código (segredo só no corpo do POST) → `userinfo` → conta
+   encontrada por `sub` ou criada; **nunca associada automaticamente pelo email** (a associação a uma conta
+   existente só acontece a partir de Definições → Conta, com sessão iniciada). O token fica só na sessão.
+9. **Importação do LinkedIn**: ZIP/XLSX lidos em memória → só os ficheiros necessários (emails, data de
+   nascimento e moradas ignorados) → publicações, rede e pré-preenchimento do perfil → estatísticas associadas
+   por URL ou, se for única, pela data.
+10. **Plano de publicações**: estatísticas determinísticas (dias com ≥ 2 publicações, hashtags com ≥ 2,
+    comprimento) → IA propõe temas → origem «dados» corrigida para «perfil» se não houver estatísticas → datas
+    calculadas pela aplicação → rascunhos «Em revisão» no calendário.
+11. **Publicar no LinkedIn**: só publicações aprovadas/planeadas → diálogo com visibilidade e confirmação →
+    `ugcPosts` → estado «Publicada» com o URL devolvido.
+12. **Rede**: ligações importadas ordenadas por cargo, interesses e objetivos do perfil (sem IA) → «Preparar
+    mensagem» cria o potencial cliente e abre o fluxo normal de mensagens com aprovação. Pesquisas de pessoas e
+    empregos são apenas ligações para o utilizador abrir no LinkedIn.
 
 ## Lead Scoring
 
@@ -134,7 +178,13 @@ as NUTS II).
   injeção de fórmulas.
 - Conteúdo do utilizador/IA apresentado como texto ou Markdown sem HTML, sem imagens remotas e sem ligações ativas.
 - Logs sem conteúdo de prompts nem dados pessoais (`data/runtime/app.log`, rotativo).
-- Sem autenticação fictícia: a limitação de utilizador único está documentada.
+- Contas locais: palavras-passe com scrypt (biblioteca padrão) e comparação em tempo constante; mensagem de erro
+  genérica no login; bloqueio de 5 minutos após 5 tentativas falhadas; dados separados por conta.
+- LinkedIn: `state` aleatório de uso único com validade de 10 minutos; segredo da aplicação só no `.env`; token só
+  em memória; associação de contas sem confiar no email; publicação só por clique com confirmação; o único HTML
+  próprio é o botão «Entrar com LinkedIn» (URL gerado e escapado pela aplicação).
+- Ficheiros do LinkedIn: limites de tamanho comprimido/descomprimido, número de entradas e linhas (proteção
+  contra «zip bombs»); nada é extraído para disco.
 
 ## Tratamento de erros
 
@@ -156,6 +206,11 @@ as NUTS II).
 | Porta ocupada | Detetado por `check_environment.py`; instrução para usar outra porta |
 | Reinício | Dados persistem (SQLite); configuração persiste (`app_state.json`) |
 | Erro inesperado numa página | Mensagem genérica; detalhe no log |
+| Palavra-passe errada / conta bloqueada | Mensagem genérica; após 5 falhas, bloqueio de 5 minutos com indicação do tempo de espera |
+| LinkedIn não configurado | Botão substituído por indicação para docs/LINKEDIN_SETUP.md; o resto funciona |
+| Autorização cancelada / `state` inválido ou expirado | Mensagem clara; `state` consumido; nenhuma conta criada |
+| Token expirado / sem permissão de publicar / limite (429) | Mensagem com a ação a tomar; nada é marcado como publicado |
+| ZIP do LinkedIn inválido, grande demais ou sem ficheiros reconhecidos | Erro claro antes de gravar |
 
 ## Decisões técnicas
 

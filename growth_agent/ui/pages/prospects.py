@@ -42,7 +42,7 @@ def _demo_dir() -> Path:
 def _list_tab(ctx: AppContext) -> None:
     sv = ctx.services
     if sv.profile.get() is None:
-        st.info("Configura o perfil empresarial para calcular as pontuações.", icon=":material/info:")
+        st.info("Configura o perfil para calcular as pontuações.", icon=":material/info:")
     c1, c2, c3, c4 = st.columns([3, 3, 3, 2])
     search = c1.text_input("Pesquisar", key="pros_search", placeholder="Empresa, contacto ou necessidade")
     sectors = ui.multiselect(c2, "Setor", sv.prospects.sectors(), key="pros_sectors")

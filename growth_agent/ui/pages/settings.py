@@ -10,21 +10,36 @@ from growth_agent.ai.base import AIError
 from growth_agent.ai.factory import build_provider
 from growth_agent.config import RECOMMENDED_MODELS
 from growth_agent.constants import AI_MODE_LABELS, SCORING_CRITERIA, WORKSPACE_LABELS, AIMode, Workspace
+from growth_agent.linkedin.oauth import LinkedInOAuth
 from growth_agent.services import data_management
 from growth_agent.ui import components as ui
-from growth_agent.ui.context import AppContext, clear_provider_status, provider_status, require_context
+from growth_agent.ui.context import (
+    AppContext,
+    clear_linkedin_session,
+    clear_provider_status,
+    close_user_databases,
+    end_session,
+    provider_status,
+    require_context,
+    users_dir,
+)
+from growth_agent.ui.pages import auth
 from growth_agent.utils.dates import format_datetime, utcnow
 from growth_agent.workspace import reset_demo
 
 PRIVACY_NOTICE = """
 **Aviso de privacidade do protótipo**
 
-- A aplicação funciona apenas neste computador e é de **utilizador único**: não tem contas nem autenticação, por isso
-  está configurada para aceitar ligações apenas de `localhost`.
+- A aplicação funciona apenas neste computador e aceita ligações apenas de `localhost`. Cada conta tem os seus
+  próprios ficheiros de dados; as palavras-passe são guardadas com hash (scrypt), nunca em texto.
+- A sessão termina quando recarregas a página ou fechas o separador (é preciso entrar de novo).
 - Os dados ficam em ficheiros SQLite locais. A demonstração e os teus dados estão em ficheiros separados.
+- Se ligares o LinkedIn, o token de acesso fica apenas na memória da sessão (não é gravado em disco). A aplicação só
+  publica no teu perfil quando o pedes, depois de aprovares o texto.
 - A IA local (Ollama) corre neste computador: os dados não são enviados para serviços externos. No modo de
   demonstração não há IA: as respostas são predefinidas.
-- A aplicação não se liga ao LinkedIn, não recolhe dados de perfis e não envia mensagens nem publicações.
+- A aplicação não recolhe perfis de outras pessoas, não pesquisa no LinkedIn e não envia mensagens nem pedidos de
+  ligação. Os dados do LinkedIn vêm dos ficheiros que tu exportas (os emails das ligações são ignorados).
 - Na importação, colunas com dados pessoais desnecessários (email, telefone, etc.) são ignoradas.
 - Podes exportar e eliminar todos os dados nesta página.
 - Estas medidas técnicas **não tornam, por si só, o tratamento conforme ao RGPD**: a base legal, a informação aos
@@ -116,10 +131,8 @@ def _data_tab(ctx: AppContext) -> None:
                       key="set_workspace")
     st.caption("A demonstração e os teus dados ficam em ficheiros separados; mudar de espaço não apaga nada.")
     if choice != ctx.workspace:
-        ctx.store.update(workspace=choice)
-        for key in list(st.session_state):
-            if not key.startswith("set_"):
-                del st.session_state[key]
+        ctx.accounts.set_workspace(ctx.user.id, choice)
+        ui.reset_page_state()
         ui.flash(f"Espaço alterado para «{WORKSPACE_LABELS[choice]}».")
         st.rerun()
 
@@ -157,9 +170,7 @@ def _confirm_reset(ctx: AppContext) -> None:
     if c1.button("Repor agora", type="primary"):
         ok, _ = ui.run_action(ctx, lambda: reset_demo(ctx.db), spinner="A repor os dados de demonstração…")
         if ok:
-            for key in list(st.session_state):
-                if not key.startswith("set_"):
-                    del st.session_state[key]
+            ui.reset_page_state()
             ui.flash("Dados de demonstração repostos.")
             st.rerun()
     if c2.button("Cancelar"):
@@ -177,9 +188,7 @@ def _confirm_delete_all(ctx: AppContext) -> None:
     if c1.button("Eliminar definitivamente", type="primary", disabled=typed.strip() != "ELIMINAR"):
         ok, counts = ui.run_action(ctx, lambda: data_management.delete_all(ctx.db))
         if ok:
-            for key in list(st.session_state):
-                if not key.startswith("set_"):
-                    del st.session_state[key]
+            ui.reset_page_state()
             ui.flash(f"Foram eliminados {sum(counts.values())} registos.")
             st.rerun()
     if c2.button("Cancelar"):
@@ -270,21 +279,101 @@ def _quality_tab(ctx: AppContext) -> None:
             st.text(c.feedback_comment)
 
 
+def _account_tab(ctx: AppContext) -> None:
+    user = ctx.accounts.get(ctx.user.id)
+    st.markdown(f"**{ui.escape_markdown(user.display_name)}** · {ui.escape_markdown(user.email or 'sem email')}")
+    st.caption("Tipo de perfil escolhido no início: " + {"person": "pessoal", "company": "empresa"}.get(
+        user.profile_type or "", "—") + " (podes mudar na página Perfil).")
+
+    st.markdown("#### Palavra-passe")
+    if user.password_hash:
+        with st.form("set_password", clear_on_submit=True):
+            current = st.text_input("Palavra-passe atual", type="password", autocomplete="current-password")
+            new = st.text_input("Nova palavra-passe", type="password", autocomplete="new-password",
+                                help="Pelo menos 8 caracteres, com letras e números.")
+            if st.form_submit_button("Alterar palavra-passe", icon=":material/key:"):
+                ok, _ = ui.run_action(ctx, lambda: ctx.accounts.change_password(user.id, current, new))
+                if ok:
+                    ui.flash("Palavra-passe alterada.")
+                    st.rerun()
+    else:
+        st.caption("Esta conta foi criada com o LinkedIn. Define um email e uma palavra-passe para poderes entrar "
+                   "também sem o LinkedIn.")
+        with st.form("set_email_password", clear_on_submit=True):
+            email = st.text_input("Email", autocomplete="email")
+            new = st.text_input("Palavra-passe", type="password", autocomplete="new-password")
+            if st.form_submit_button("Guardar", icon=":material/key:"):
+                ok, _ = ui.run_action(ctx, lambda: ctx.accounts.set_email_and_password(user.id, email, new))
+                if ok:
+                    ui.flash("Email e palavra-passe definidos.")
+                    st.rerun()
+
+    st.markdown("#### LinkedIn")
+    if not ctx.linkedin.configured:
+        st.info("A ligação ao LinkedIn não está configurada. Segue os passos de docs/LINKEDIN_SETUP.md (aplicação "
+                "gratuita no LinkedIn Developer Portal) e reinicia a aplicação.", icon=":material/link_off:")
+    else:
+        if user.linkedin_sub:
+            st.success("Conta associada ao LinkedIn.", icon=":material/link:")
+        if ctx.linkedin_token is not None:
+            st.caption("LinkedIn ligado nesta sessão: podes publicar diretamente as publicações aprovadas no calendário.")
+        else:
+            st.caption("Liga o LinkedIn para associar a conta e poderes publicar diretamente (a ligação dura até "
+                       "terminares a sessão).")
+            if "set_li_state" not in st.session_state:
+                st.session_state["set_li_state"] = ctx.accounts.create_oauth_state("connect", ctx.user.id)
+            auth.linkedin_button(LinkedInOAuth(ctx.linkedin).authorization_url(st.session_state["set_li_state"]),
+                                 "Ligar o LinkedIn")
+        if user.linkedin_sub and st.button("Desassociar o LinkedIn", icon=":material/link_off:"):
+            ok, _ = ui.run_action(ctx, lambda: ctx.accounts.unlink_linkedin(user.id))
+            if ok:
+                clear_linkedin_session()
+                ui.flash("LinkedIn desassociado desta conta.")
+                st.rerun()
+
+    st.markdown("#### Sessão e conta")
+    c1, c2 = st.columns(2)
+    if c1.button("Terminar sessão", icon=":material/logout:", width="stretch"):
+        end_session()
+        st.rerun()
+    if c2.button("Eliminar a minha conta", icon=":material/person_remove:", width="stretch"):
+        _confirm_delete_account(ctx)
+
+
+@st.dialog("Eliminar conta")
+def _confirm_delete_account(ctx: AppContext) -> None:
+    st.error("Vais eliminar a tua conta e todos os teus dados (perfil, publicações, prospeção, CRM, dados importados "
+             "do LinkedIn e a demonstração). Esta ação não pode ser anulada. Exporta primeiro os dados se precisares.")
+    typed = st.text_input("Para confirmar, escreve ELIMINAR")
+    c1, c2 = st.columns(2)
+    if c1.button("Eliminar definitivamente", type="primary", disabled=typed.strip() != "ELIMINAR"):
+        close_user_databases(ctx.user.id)
+        ok, _ = ui.run_action(ctx, lambda: ctx.accounts.delete_account(ctx.user.id, users_dir()))
+        if ok:
+            end_session()
+            st.rerun()
+    if c2.button("Cancelar"):
+        st.rerun()
+
+
 def render() -> None:
     ctx = require_context()
-    ui.page_header("Definições", "Configuração da IA, dos dados e das regras de negócio.")
-    tabs = st.tabs(["IA", "Dados", "Lead Scoring", "Limites", "Qualidade da IA", "Privacidade"], key="set_tabs")
+    ui.page_header("Definições", "Conta, IA, dados e regras de negócio.")
+    tabs = st.tabs(["Conta", "IA", "Dados", "Lead Scoring", "Limites", "Qualidade da IA", "Privacidade"],
+                   key="set_tabs")
     with tabs[0]:
-        _ai_tab(ctx)
+        _account_tab(ctx)
     with tabs[1]:
-        _data_tab(ctx)
+        _ai_tab(ctx)
     with tabs[2]:
-        if ctx.services.profile.get() is None:
-            st.info("Configura primeiro o perfil empresarial: os critérios dependem do perfil de cliente ideal.")
-        _scoring_tab(ctx)
+        _data_tab(ctx)
     with tabs[3]:
-        _limits_tab(ctx)
+        if ctx.services.profile.get() is None:
+            st.info("Configura primeiro o perfil: os critérios dependem do perfil de cliente ideal.")
+        _scoring_tab(ctx)
     with tabs[4]:
-        _quality_tab(ctx)
+        _limits_tab(ctx)
     with tabs[5]:
+        _quality_tab(ctx)
+    with tabs[6]:
         st.markdown(PRIVACY_NOTICE)
