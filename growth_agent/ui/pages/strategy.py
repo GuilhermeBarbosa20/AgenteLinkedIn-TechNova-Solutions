@@ -80,6 +80,8 @@ def render() -> None:
                 st.session_state.pop(PREVIEW_KEY, None)
                 st.rerun()
             ui.feedback_widget(ctx, origin.generation_id, "strategy")
+            for warning in sv.strategy.quality(data).warnings:
+                st.warning(warning.message, icon=":material/rule:")
             render_strategy(data)
         return
 

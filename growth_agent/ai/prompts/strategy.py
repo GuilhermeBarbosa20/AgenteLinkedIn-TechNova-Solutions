@@ -9,7 +9,7 @@ from growth_agent.ai.base import AIRequest
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 
 TASK = "strategy.generate"
-VERSION = "strategy-v1"
+VERSION = "strategy-v3"
 
 ROLE = (
     "És um estratega sénior de marketing B2B especializado em LinkedIn. Crias estratégias de conteúdo "
@@ -19,7 +19,8 @@ ROLE = (
 INSTRUCTIONS = """Com base exclusivamente no perfil da empresa, propõe uma estratégia de marketing para o LinkedIn.
 
 Para cada recomendação indica:
-- "title": título curto;
+- "title": título curto, descritivo e específico (por exemplo, «Automatização na prática»), nunca genérico
+  como «Pilar editorial 1» ou «KPI 2»;
 - "description": explicação concreta;
 - "objective": para que serve a recomendação;
 - "origin": "perfil" se a informação vier diretamente do perfil fornecido, ou "ia" se for uma recomendação ou hipótese tua.
@@ -37,7 +38,8 @@ Inclui:
 - kpis: 3 a 5 indicadores que a empresa consiga medir com dados próprios (sem valores de referência inventados);
 - limitations: o que não consegues avaliar com os dados disponíveis (por exemplo, concorrência ou dados de mercado).
 
-Não incluas estatísticas, estudos ou valores de referência do setor."""
+Não incluas estatísticas, estudos ou valores de referência do setor.
+Escreve todos os campos em português de Portugal (nunca em inglês)."""
 
 
 def build(profile: Mapping[str, Any], *, field_limit: int = 4000) -> AIRequest:

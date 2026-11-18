@@ -84,7 +84,11 @@ versão mais recente é recusada com mensagem clara.
    duplicados (ficheiro + BD) → pré-visualização → confirmação → `ImportBatch` + `Prospect` + `LeadScore`.
 4. **Mensagem**: gerar → rascunho → aprovar (confirmação explícita) → copiar → registar envio (transação única:
    interação + oportunidade/fase + estado da mensagem).
-5. **Assistente**: pergunta → `route()` escolhe funções só de leitura → contexto delimitado → resposta + fontes.
+5. **Assistente**: pergunta → `route()` escolhe funções só de leitura → contexto delimitado (com a data de hoje e
+   itens «EM ATRASO» explícitos) → resposta da IA → a aplicação guarda e mostra os **dados exatos** usados e
+   `consistency_warnings()` avisa se a resposta os contradiz. Os factos operacionais nunca dependem só do modelo.
+6. **Estratégia**: resposta validada por esquema; títulos genéricos («Pilar editorial 1») são substituídos de forma
+   determinística por um título derivado da descrição; avisos de PT-BR, inglês e números na pré-visualização.
 
 ## Lead Scoring
 

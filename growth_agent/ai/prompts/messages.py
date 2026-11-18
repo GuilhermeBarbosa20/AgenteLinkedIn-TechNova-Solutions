@@ -10,9 +10,9 @@ from growth_agent.ai.guard import data_block
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 from growth_agent.constants import MESSAGE_TRANSFORMS, MESSAGE_TYPE_LABELS
 
-VERSION_GENERATE = "message-v1"
-VERSION_ALTERNATIVES = "message-alt-v1"
-VERSION_TRANSFORM = "message-transform-v1"
+VERSION_GENERATE = "message-v3"
+VERSION_ALTERNATIVES = "message-alt-v3"
+VERSION_TRANSFORM = "message-transform-v3"
 
 ROLE = (
     "És um profissional de vendas B2B consultivas. Escreves mensagens curtas, respeitosas e personalizadas, "
@@ -21,13 +21,22 @@ ROLE = (
 
 MESSAGE_RULES = (
     "Regras obrigatórias para mensagens comerciais:\n"
+    "- Escreves em nome da empresa vendedora. A descrição e as necessidades do potencial cliente dizem respeito "
+    "ao cliente, nunca à empresa vendedora.\n"
+    "- Começa com «Olá, <primeiro nome do contacto>.» quando o nome é conhecido (ou «Olá.» se não for) e termina "
+    "com uma despedida curta seguida do nome da empresa vendedora.\n"
     "- Usa apenas a informação disponível sobre o potencial cliente; não inventes acontecimentos, notícias, "
     "publicações, conquistas ou detalhes pessoais.\n"
     "- Não sugiras familiaridade, relação prévia ou conversas anteriores, a não ser que constem do histórico "
     "de interações fornecido.\n"
+    "- As necessidades identificadas são notas internas da equipa comercial: apresenta-as como hipóteses ou "
+    "desafios comuns no setor (por exemplo, «Muitas empresas de logística enfrentam…»), nunca como algo que o "
+    "cliente disse, mencionou ou que foi observado.\n"
+    "- Não te apresentes com um nome próprio, porque não sabes quem vai enviar a mensagem: escreve, por exemplo, "
+    "«Escrevo-lhe da <empresa vendedora>».\n"
     "- Não prometas resultados nem uses números que não estejam nos dados.\n"
     "- Máximo de 900 caracteres, um único pedido claro e uma despedida simples.\n"
-    "- Assina com o nome da empresa vendedora (sem inventar o nome de uma pessoa).\n"
+    "- Assina apenas com o nome da empresa vendedora.\n"
     "- Devolve apenas o texto da mensagem."
 )
 

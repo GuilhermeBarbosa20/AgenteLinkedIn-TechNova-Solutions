@@ -29,10 +29,12 @@ def test_ask_uses_internal_data_and_stores_sources(services, prospect, engine):
     convo = services.assistant.new_conversation()
     answer = services.assistant.ask(engine, convo.id, "Quais são os potenciais clientes mais relevantes?")
     assert "Metalúrgica Teste, Lda." in answer.text
-    assert "Potenciais clientes com maior pontuação" in answer.sources
+    assert "Potenciais clientes com maior pontuação" in [s["label"] for s in answer.sources]
     messages = services.assistant.messages_of(convo.id)
     assert [m.role for m in messages] == ["user", "assistant"]
     assert messages[1].sources == answer.sources
+    top = next(s for s in messages[1].sources if s["name"] == "top_prospects")
+    assert "Metalúrgica Teste, Lda." in top["text"]  # dados exatos guardados, não só o nome da fonte
     assert services.assistant.conversations()[0].title.startswith("Quais são")
 
 

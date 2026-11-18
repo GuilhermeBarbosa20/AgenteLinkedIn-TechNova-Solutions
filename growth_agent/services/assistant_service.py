@@ -7,8 +7,10 @@ resultado é previsível, testável e fácil de explicar, e o assistente nunca a
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
 
@@ -62,8 +64,9 @@ class ToolResult:
 @dataclass
 class AssistantAnswer:
     text: str
-    sources: list[str]
+    sources: list[dict[str, Any]]
     result: TextResult
+    warnings: list[str]
 
 
 ROUTES: list[tuple[tuple[str, ...], list[str]]] = [
@@ -78,6 +81,22 @@ ROUTES: list[tuple[tuple[str, ...], list[str]]] = [
      ["overdue_followups", "pipeline"]),
     (("estrategia", "b2b", "melhorar", "crescer", "vendas", "marketing"), ["strategy", "pipeline", "top_prospects"]),
 ]
+
+
+_NO_OVERDUE_RE = re.compile(r"\bn(?:enhum|enhuma|ao ha|ao existem?)\b[^.\n]{0,60}\batras", re.IGNORECASE)
+
+
+def consistency_warnings(answer: str, sources: list[Any]) -> list[str]:
+    """Deteta contradições entre a resposta da IA e os dados calculados pela aplicação."""
+    warnings: list[str] = []
+    for source in sources:
+        if not isinstance(source, dict) or source.get("name") != "overdue_followups":
+            continue
+        overdue = source.get("text", "").count("EM ATRASO")
+        if overdue and _NO_OVERDUE_RE.search(normalize(answer)):
+            warnings.append(f"A resposta da IA indica que não há atrasos, mas os dados mostram {overdue} seguimento(s) "
+                            "em atraso. Confia nos dados exatos apresentados abaixo.")
+    return warnings
 
 
 def route(question: str) -> list[str]:
@@ -173,9 +192,11 @@ class AssistantService:
         rows = self.crm.overdue()
         if not rows:
             return ToolResult("overdue_followups", "Seguimentos em atraso", "Não há seguimentos em atraso.")
+        today = today_local()
         text = "\n".join(
-            f"- {r.company_name} · {STAGE_LABELS[r.stage]} · seguimento previsto a {format_date(r.follow_up_date)} · "
-            f"próxima ação: {r.next_action or '—'}" for r in rows)
+            f"- {r.company_name} · {STAGE_LABELS[r.stage]} · seguimento previsto a {format_date(r.follow_up_date)} "
+            f"(EM ATRASO há {(today - r.follow_up_date).days} dia(s)) · próxima ação: {r.next_action or '—'}"
+            for r in rows)
         return ToolResult("overdue_followups", "Seguimentos em atraso", text,
                           f"Começa pelos {len(rows)} seguimentos em atraso antes de abrir novos contactos.")
 
@@ -187,9 +208,10 @@ class AssistantService:
         for r in rows:
             counts[r.stage] = counts.get(r.stage, 0) + 1
         text = "\n".join(f"- {STAGE_LABELS[stage]}: {n}" for stage, n in counts.items())
-        upcoming = [r for r in rows if r.follow_up_date and r.follow_up_date >= today_local()][:5]
+        upcoming = sorted((r for r in rows if r.follow_up_date and r.follow_up_date >= today_local()),
+                          key=lambda r: r.follow_up_date)[:5]
         if upcoming:
-            text += "\nPróximos seguimentos:\n" + "\n".join(
+            text += "\nPróximos seguimentos (ainda não em atraso):\n" + "\n".join(
                 f"- {format_date(r.follow_up_date)} · {r.company_name}: {r.next_action or '—'}" for r in upcoming)
         return ToolResult("pipeline", "Pipeline comercial (CRM)", text)
 
@@ -252,9 +274,10 @@ class AssistantService:
         history = [{"role": m.role, "content": m.content} for m in self.messages_of(conversation_id)][-HISTORY_MESSAGES:]
         tools = self.gather(question)
         request = assistant_prompt.build_answer(ProfileService.as_context(profile), question,
-                                                [t.as_dict() for t in tools], history, field_limit=self.field_limit)
+                                                [t.as_dict() for t in tools], history,
+                                                today=format_date(today_local()), field_limit=self.field_limit)
         result = engine.text(request)
-        sources = [t.label for t in tools]
+        sources = [{"name": t.name, "label": t.label, "text": t.text, "primary": t.primary} for t in tools]
         with self.db.session() as s:
             convo = s.get(AIConversation, conversation_id)
             if convo is None:
@@ -264,4 +287,4 @@ class AssistantService:
             s.add(AIMessage(conversation_id=conversation_id, role="user", content=question))
             s.add(AIMessage(conversation_id=conversation_id, role="assistant", content=result.text, sources=sources,
                             provider=result.origin.provider, model=result.origin.model))
-        return AssistantAnswer(result.text, sources, result)
+        return AssistantAnswer(result.text, sources, result, consistency_warnings(result.text, sources))

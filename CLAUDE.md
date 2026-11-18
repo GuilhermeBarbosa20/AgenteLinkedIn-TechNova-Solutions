@@ -32,7 +32,11 @@ estado atual em `docs/PROGRESS.md`.
 .\.venv\Scripts\python.exe scripts\check_environment.py
 .\.venv\Scripts\python.exe scripts\reset_demo.py  # com a aplicação parada
 .\.venv\Scripts\python.exe scripts\build_demo_csv.py
+.\.venv\Scripts\python.exe scripts\evaluate_local_ai.py --model qwen2.5:7b --label <rótulo>  # qualidade da IA
 ```
+
+Ao alterar um prompt: incrementar a versão (`content-v3` → `content-v4`), correr a avaliação e comparar com o
+relatório anterior em `docs/evaluations/`.
 
 Dados de execução em `data/runtime/` (ignorado pelo Git). `GROWTH_AGENT_DEBUG=1` faz as páginas relançarem
 exceções (usado nos testes).

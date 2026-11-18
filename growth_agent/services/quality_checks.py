@@ -44,7 +44,26 @@ PTBR_TERMS: dict[str, str] = {
     "fato de que": "facto de que",
     "de fato": "de facto",
     "projeto piloto": "projeto-piloto",
+    "compartilhar": "partilhar",
+    "compartilhe": "partilhe",
+    "compartilhamos": "partilhamos",
+    "compartilhamento": "partilha",
+    "compartilhamentos": "partilhas",
+    "engajamento": "interação / envolvimento",
+    "conscientizar": "sensibilizar",
+    "cases": "casos",
 }
+
+# Palavras inglesas frequentes: três ou mais no mesmo texto indicam frases em inglês.
+ENGLISH_WORDS = {"the", "and", "of", "to", "with", "for", "your", "our", "is", "are", "reaching", "increasing",
+                 "brand", "awareness", "audience", "engagement", "leads", "growth", "business", "customers"}
+
+# Ofertas e garantias que só podem aparecer se constarem dos dados fornecidos.
+OFFER_TERMS: list[str] = ["gratuito", "gratuita", "gratuitos", "gratuitas", "grátis", "sem custos", "desconto",
+                          "descontos", "garantimos", "garantia", "garantido", "garantida", "oferta especial"]
+
+_SENDER_RE = re.compile(
+    r"\b(?:[Ss]ou|[Cc]hamo-me)\s+(?:o|a)\s+([A-ZÁÉÍÓÚÂÊÔÃÕ][a-záéíóúâêôãõç]+)", re.UNICODE)
 
 _GERUND_RE = re.compile(
     r"\b(estou|estamos|está|estão|estava|estavam|estive|ficamos|continuamos|continua|seguimos|vamos estar|"
@@ -74,6 +93,15 @@ FAMILIARITY_PHRASES: list[str] = [
     "voltando à nossa conversa",
     "lembro-me de",
     "como prometido",
+    "que mencionou",
+    "como mencionou",
+    "conforme mencionou",
+    "que referiu",
+    "como referiu",
+    "conforme referiu",
+    "que nos disse",
+    "como nos disse",
+    "que nos contou",
 ]
 
 
@@ -142,6 +170,59 @@ def false_familiarity(text: str) -> list[str]:
     return list(found.values())
 
 
+def english_words(text: str) -> list[str]:
+    tokens = re.findall(r"[a-z]+", text.lower())
+    found = sorted({t for t in tokens if t in ENGLISH_WORDS})
+    return found if sum(1 for t in tokens if t in ENGLISH_WORDS) >= 3 else []
+
+
+def unsupported_offers(text: str, context: str) -> list[str]:
+    """Ofertas ou garantias no texto que não constam dos dados fornecidos (ex.: «gratuito»)."""
+    lowered, ctx = normalize(text), normalize(context)
+    found: list[str] = []
+    for term in OFFER_TERMS:
+        key = normalize(term)
+        if re.search(rf"\b{re.escape(key)}\b", lowered) and not re.search(rf"\b{re.escape(key)}\b", ctx):
+            found.append(term)
+    return found
+
+
+def invented_sender(text: str, context: str) -> list[str]:
+    """Nomes próprios usados como remetente («Sou a Ana…») que não constam dos dados."""
+    ctx = normalize(context)
+    return [name for name in _SENDER_RE.findall(text) if normalize(name) not in ctx.split()]
+
+
+def _common_checks(report: QualityReport, text: str, context: str) -> None:
+    offers = unsupported_offers(text, context)
+    if offers:
+        report.warnings.append(QualityWarning(
+            "offers", "Oferta ou garantia que não consta do perfil: " + ", ".join(f"«{o}»" for o in offers)
+            + ". Confirma antes de usar.",
+        ))
+    english = english_words(text)
+    if english:
+        report.warnings.append(QualityWarning(
+            "english", "O texto parece ter frases em inglês (" + ", ".join(english[:6]) + "). Revê a língua."
+        ))
+
+
+def check_strategy(text: str, *, context: str) -> QualityReport:
+    """Verificações para a estratégia (texto completo das recomendações)."""
+    report = QualityReport(characters=len(text))
+    for term, suggestion in ptbr_terms(text)[:8]:
+        report.warnings.append(QualityWarning("ptbr", f"«{term}» é típico do português do Brasil. Sugestão: {suggestion}."))
+    english = english_words(text)
+    if english:
+        report.warnings.append(QualityWarning(
+            "english", "Há frases em inglês (" + ", ".join(english[:6]) + "). Revê a língua."))
+    numbers = unsupported_numbers(text, context)
+    if numbers:
+        report.warnings.append(QualityWarning(
+            "numbers", "Confirma a origem destes valores (não constam do perfil): " + ", ".join(numbers[:8])))
+    return report
+
+
 def check_post(text: str, *, context: str, char_limit: int, max_hashtags: int) -> QualityReport:
     report = QualityReport(
         characters=len(text),
@@ -161,6 +242,11 @@ def check_post(text: str, *, context: str, char_limit: int, max_hashtags: int) -
         report.warnings.append(QualityWarning(
             "hashtags", f"Tem {report.hashtags} hashtags; o máximo recomendado nas Definições é {max_hashtags}."
         ))
+    _common_checks(report, text, context)
+    if re.search(r"\*\*|__|^#{1,6}\s", text, re.MULTILINE):
+        report.warnings.append(QualityWarning(
+            "markdown", "O texto tem formatação Markdown (ex.: **negrito**) que o LinkedIn não interpreta: retira os "
+            "asteriscos e cardinais antes de publicar."))
     if report.emojis > 5:
         report.warnings.append(QualityWarning("emojis", f"Tem {report.emojis} emojis; considera reduzir para manter um tom profissional."))
     if report.characters > char_limit:
@@ -180,6 +266,11 @@ def check_message(text: str, *, context: str, char_limit: int, has_contact_histo
                 "Não há interações registadas com esta empresa, mas o texto sugere um contacto anterior: "
                 + ", ".join(f"«{p}»" for p in phrases) + ". Remove estas expressões.",
             ))
+    for name in invented_sender(text, context):
+        report.warnings.append(QualityWarning(
+            "sender", f"A mensagem apresenta um remetente com nome próprio («{name}») que não consta dos dados. "
+            "Substitui pelo teu nome ou retira-o."))
+    _common_checks(report, text, context)
     numbers = unsupported_numbers(text, context)
     if numbers:
         report.warnings.append(QualityWarning(

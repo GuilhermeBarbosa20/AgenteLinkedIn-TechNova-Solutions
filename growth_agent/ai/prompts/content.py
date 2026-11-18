@@ -10,9 +10,9 @@ from growth_agent.ai.guard import data_block
 from growth_agent.ai.prompts.common import profile_block, profile_variables, system_prompt
 from growth_agent.constants import CONTENT_TRANSFORMS, POST_LENGTH_LABELS, POST_TYPE_LABELS
 
-VERSION_GENERATE = "content-v1"
-VERSION_ALTERNATIVES = "content-alt-v1"
-VERSION_TRANSFORM = "content-transform-v1"
+VERSION_GENERATE = "content-v3"
+VERSION_ALTERNATIVES = "content-alt-v3"
+VERSION_TRANSFORM = "content-transform-v3"
 VERSION_HASHTAGS = "hashtags-v1"
 
 ROLE = (
@@ -22,21 +22,23 @@ ROLE = (
 
 STYLE_RULES = (
     "Regras de estilo: começa com uma primeira linha que capte a atenção sem ser sensacionalista; usa "
-    "parágrafos curtos; não uses mais de 3 emojis; não incluas hashtags no texto (são sugeridas à parte); "
-    "termina com a chamada para ação pedida; não uses aspas à volta do texto; devolve apenas a publicação."
+    "parágrafos curtos; não uses mais de 3 emojis; não incluas hashtags (#) em nenhuma parte do texto (são "
+    "sugeridas à parte) nem linhas separadoras; não uses formatação Markdown (asteriscos, cardinais, negrito), "
+    "porque o LinkedIn não a interpreta; não escrevas rótulos como «Chamada para ação:»; termina com a chamada "
+    "para ação pedida; não uses aspas à volta do texto; devolve apenas a publicação."
 )
 
 TYPE_GUIDANCE: dict[str, str] = {
     "educational": "Explica um conceito ou um problema e dá orientações práticas.",
     "commercial": "Apresenta a oferta de forma clara, ligada a um problema real do público, sem exageros.",
-    "storytelling": "Conta uma situação típica de forma narrativa, sem inventar clientes nem resultados concretos.",
+    "storytelling": "Conta uma situação típica de forma narrativa, sem dar nome a empresas ou pessoas e sem inventar clientes nem resultados concretos.",
     "case_study": "Estrutura como caso de estudo (contexto, desafio, abordagem, aprendizagens). Usa apenas factos fornecidos nas informações adicionais; se não houver, escreve como cenário ilustrativo e di-lo explicitamente.",
     "tip": "Partilha uma dica profissional concreta e aplicável.",
     "thought_leadership": "Defende uma opinião fundamentada sobre o tema, com argumentos e sem estatísticas inventadas.",
     "service": "Apresenta um serviço: para quem é, que problema resolve e como funciona.",
     "news": "Divulga uma novidade da empresa usando apenas os factos indicados nas informações adicionais.",
     "authority": "Demonstra conhecimento técnico com explicações rigorosas, sem números inventados.",
-    "carousel": "Estrutura o texto em diapositivos numerados («Diapositivo 1:», «Diapositivo 2:», …), com um título curto e 1 a 2 frases por diapositivo, entre 6 e 8 diapositivos.",
+    "carousel": "Estrutura o texto em diapositivos numerados («Diapositivo 1:», «Diapositivo 2:», …), com um título curto e 1 a 2 frases por diapositivo, entre 6 e 8 diapositivos; a chamada para ação é o último diapositivo.",
 }
 
 LENGTH_GUIDANCE: dict[str, str] = {

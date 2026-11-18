@@ -26,7 +26,7 @@
 | Todas as páginas abrem e a navegação funciona | ✅ AppTest + browser |
 | Perfil guardado e reutilizado | ✅ |
 | Modo de demonstração funciona e está identificado | ✅ |
-| IA local funciona quando disponível; falhas mostradas | ⚠️ Implementado e testado com HTTP simulado; **não verificado com o Ollama real** (não instalado) |
+| IA local funciona quando disponível; falhas mostradas | ✅ Verificado com Ollama 0.40.16 + `qwen2.5:7b` (teste real, avaliação de 15 tarefas e browser); falhas testadas com HTTP simulado |
 | Publicações criadas, editadas, planeadas, com estados | ✅ |
 | Importação CSV valida, deteta duplicados, erros por linha | ✅ |
 | Lead Scoring calculado, explicado e configurável | ✅ |
@@ -36,17 +36,18 @@
 | Dados persistem após reinício | ✅ `test_persistence.py` |
 | Funciona com a rede desligada | ⚠️ Sem pedidos fora de `localhost` (verificado); rede não desligada fisicamente |
 | Cenários de erro tratados | ✅ Ver ARCHITECTURE.md |
-| Todos os testes passam e estão registados | ✅ 212 aprovados, 1 ignorado |
+| Todos os testes passam e estão registados | ✅ 223 aprovados (incluindo o teste com o Ollama real) |
 | Guião ensaiado dentro do tempo | ❌ Por fazer (ensaio humano) |
 | Demonstração não depende do LinkedIn | ✅ |
 | Limitações documentadas | ✅ |
 
 ## Próximos passos
 
-1. Instalar o Ollama e o modelo `qwen2.5:7b`; executar `pytest -m ollama` e testar a geração real.
-2. Comparar a qualidade em PT-PT de `qwen2.5:7b` e `llama3.2:3b` com 5 pedidos fixos.
+1. ~~Instalar o Ollama e o modelo `qwen2.5:7b`; testar a geração real.~~ Feito a 18/11/2026 (3 iterações de prompts).
+2. Avaliar um modelo leve (`llama3.2:3b`) com `scripts/evaluate_local_ai.py` para computadores sem GPU.
 3. Ensaiar o guião de 7 minutos (com e sem IA local) e cronometrar.
 4. Aplicar o teste de usabilidade a 2–3 pessoas e registar os resultados no CHANGELOG.
+5. Reduzir o PT-BR residual do modelo (glossário no prompt ou modelo maior) e voltar a avaliar.
 
 ## Should/Could por fazer
 

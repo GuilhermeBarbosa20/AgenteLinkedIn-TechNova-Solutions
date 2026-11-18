@@ -6,11 +6,25 @@ pedido, variações na origem), mas rejeitam respostas sem os campos essenciais.
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from growth_agent.utils.text import normalize
+
+_GENERIC_TITLE = re.compile(
+    r"^(pilar( editorial)?|tema( de conteudo)?|objetivo( de comunicacao)?|campanha|ideia( de campanha)?|"
+    r"chamada para acao|cta|kpi|indicador( de desempenho)?|recomendacao|item)( \d+)?$"
+)
+
+
+def _title_from(description: str, limit: int = 70) -> str:
+    """Título curto derivado da própria descrição (primeira frase, sem cortar palavras)."""
+    first = re.split(r"[.;:]\s", description.strip(), maxsplit=1)[0].rstrip(".")
+    if len(first) <= limit:
+        return first
+    return first[:limit].rsplit(" ", 1)[0] + "…"
 
 
 def _cap_list(max_items: int):
@@ -29,6 +43,13 @@ class StrategyItem(BaseModel):
     description: str = Field(min_length=2, max_length=1500)
     objective: str = Field(min_length=2, max_length=500)
     origin: Literal["perfil", "ia"] = "ia"
+
+    @model_validator(mode="after")
+    def _specific_title(self) -> StrategyItem:
+        """Modelos pequenos às vezes devolvem títulos como «Pilar editorial 1»: usa-se a descrição."""
+        if _GENERIC_TITLE.match(normalize(self.title)) and len(self.description) >= 2:
+            self.title = _title_from(self.description)
+        return self
 
     @field_validator("origin", mode="before")
     @classmethod

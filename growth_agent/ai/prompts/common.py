@@ -11,15 +11,25 @@ PT_PT_RULES = (
     "Escreve em português de Portugal (PT-PT), com a ortografia do Acordo Ortográfico de 1990, e nunca em "
     "português do Brasil. Usa, por exemplo, «equipa», «utilizador», «contacto», «registo», «ecrã», "
     "«telemóvel», «gerir» e «facto». Usa «estar a + infinitivo» («estamos a desenvolver») e não o gerúndio. "
-    "Evita «você»: prefere um tratamento impessoal ou dirigido à empresa."
+    "Usa o registo formal de cortesia na terceira pessoa («a sua empresa», «gostaria de lhe propor»); nunca uses "
+    "«tu», «vós» nem «você». Escreve tudo em português: nunca uses frases em inglês nem anglicismos evitáveis "
+    "(por exemplo, «engajamento», «cases», «expertise», «posts», «leads»)."
 )
 
 HONESTY_RULES = (
     "Regras de honestidade obrigatórias: não inventes estatísticas, percentagens, números, estudos de "
     "mercado, clientes, testemunhos, resultados, prémios, factos sobre o setor ou informação sobre "
     "concorrentes. Usa apenas factos presentes nos dados fornecidos. Se faltar informação, assume-o em vez "
-    "de a inventar. Não faças promessas comerciais exageradas nem garantias de resultados. Não afirmes que "
-    "consultaste o LinkedIn, a Internet ou outras fontes externas."
+    "de a inventar. Não faças promessas comerciais exageradas nem garantias de resultados. Não inventes nomes de "
+    "pessoas ou de empresas (clientes, casos ou remetentes). Em textos destinados a clientes ou ao público, não "
+    "ofereças nada que não conste do perfil, como diagnósticos gratuitos, descontos, prazos ou garantias. Não "
+    "afirmes que consultaste o LinkedIn, a Internet "
+    "ou outras fontes externas."
+)
+
+INTERNAL_RULES = (
+    "Os objetivos comerciais e os concorrentes indicados no perfil são informação interna: usa-os para orientar "
+    "as recomendações, mas nunca os menciones em textos destinados a clientes ou ao público."
 )
 
 
@@ -27,7 +37,7 @@ def system_prompt(role: str, *, language: str = "Português (Portugal)") -> str:
     language_rule = PT_PT_RULES if language.startswith("Português") else (
         f"Escreve o texto final em {language}, mantendo um registo profissional."
     )
-    return "\n\n".join([role, language_rule, HONESTY_RULES, DATA_RULES])
+    return "\n\n".join([role, language_rule, HONESTY_RULES, INTERNAL_RULES, DATA_RULES])
 
 
 def _join(values: Any) -> str:

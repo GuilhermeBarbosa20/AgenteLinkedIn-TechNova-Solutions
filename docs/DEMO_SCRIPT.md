@@ -7,7 +7,10 @@ regiões Norte e Centro este trimestre. Vou mostrar como o produto a leva do per
 
 - [ ] `python scripts/check_environment.py` → «pronto para apresentar».
 - [ ] Repor a demonstração (Definições → Dados → Repor dados de demonstração).
-- [ ] Se usares IA local: Definições → IA → **Pré-carregar o modelo** e **Testar ligação**.
+- [ ] Se usares IA local: confirmar que o Ollama está a correr (ícone na barra de tarefas) e, 2 minutos antes,
+      Definições → IA → **Pré-carregar o modelo** e **Testar ligação** (sem isto, a primeira resposta demora ~1 min).
+- [ ] Com IA local, evitar gerar a estratégia ao vivo (~30 s): mostrar a versão já guardada e gerar uma publicação
+      (5–10 s) ou uma mensagem (2–5 s).
 - [ ] Testar com a rede desligada (a aplicação não precisa de Internet).
 - [ ] Desligar notificações; zoom do browser a 100%; janela em ecrã inteiro.
 - [ ] Ter capturas de ecrã ou um vídeo de 2 minutos do percurso, como último recurso.
@@ -54,5 +57,9 @@ regiões Norte e Centro este trimestre. Vou mostrar como o produto a leva do per
    configuração inicial; a versão local é um diferenciador para setores sensíveis.
 9. **O que farias diferente com mais tempo?** Streaming de respostas, avaliação sistemática de modelos em PT-PT e
    testes com utilizadores reais antes de qualquer nova funcionalidade.
-10. **Como testaste?** 212 testes automáticos (unitários, integração e interface), sem depender do Ollama, e
-    revisão manual no browser.
+10. **Como testaste?** 223 testes automáticos (unitários, integração e interface) que não dependem do Ollama, um
+    teste com o modelo real e um script de avaliação com pedidos fixos. A avaliação revelou que o modelo inventava
+    nomes de remetentes e ofertas e que o assistente chegou a negar seguimentos em atraso; corrigi em três
+    iterações de prompts e passei os factos para a aplicação (docs/evaluations/).
+11. **Porque não confiar na IA para dizer o que está em atraso?** Porque um modelo pequeno pode errar factos.
+    O assistente mostra sempre os dados exatos calculados pela aplicação e avisa se a resposta os contradiz.

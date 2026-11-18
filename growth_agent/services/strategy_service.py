@@ -11,6 +11,7 @@ from growth_agent.db.models import MarketingStrategy
 from growth_agent.schemas.ai_outputs import MarketingStrategyOutput
 from growth_agent.services.errors import NotFound
 from growth_agent.services.profile_service import ProfileService
+from growth_agent.services.quality_checks import QualityReport, check_strategy
 
 
 class StrategyService:
@@ -65,6 +66,16 @@ class StrategyService:
             if row is None:
                 raise NotFound("A versão da estratégia já não existe.")
             s.delete(row)
+
+    def quality(self, data: MarketingStrategyOutput) -> QualityReport:
+        profile = self.profiles.get()
+        context = "\n".join(str(v) for v in ProfileService.as_context(profile).values()) if profile else ""
+        parts = []
+        for value in data.model_dump().values():
+            items = value if isinstance(value, list) else [value]
+            for item in items:
+                parts.append(" ".join(item.values()) if isinstance(item, dict) else str(item))
+        return check_strategy("\n".join(parts), context=context)
 
     @staticmethod
     def parse(row: MarketingStrategy) -> MarketingStrategyOutput:

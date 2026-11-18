@@ -75,9 +75,15 @@ python3 -m venv .venv
 
 ### IA local (opcional, gratuita)
 
-1. Instala o Ollama a partir do site oficial (ollama.com).
+1. Instala o Ollama a partir do site oficial (ollama.com) ou, no Windows, com
+   `winget install --id Ollama.Ollama -e`.
 2. Descarrega o modelo recomendado: `ollama pull qwen2.5:7b` (alternativa leve: `ollama pull llama3.2:3b`).
-3. Na aplicação: **Definições → IA → IA local (Ollama) → Testar ligação**.
+3. Na aplicação: **Definições → IA → IA local (Ollama) → Testar ligação**. Antes de uma apresentação, usa
+   **Pré-carregar o modelo** (a primeira resposta depois de arrancar o Ollama demora ~1 minuto).
+4. Para avaliar a qualidade de um modelo: `python scripts/evaluate_local_ai.py --model qwen2.5:7b`.
+
+Verificado com Ollama 0.40.16 e `qwen2.5:7b` numa RTX 3060: publicações em 5–11 s, mensagens em 1–6 s,
+estratégia em ~30 s. Resultados em [docs/evaluations/](docs/evaluations/README.md).
 
 Sem Ollama, a aplicação funciona no **modo de demonstração**, com respostas predefinidas sempre identificadas
 como tal.
@@ -107,8 +113,8 @@ parada: `python scripts/reset_demo.py` (ou, com a aplicação aberta, **Definiç
 .\.venv\Scripts\ruff.exe check .
 ```
 
-Resultado verificado em 18/11/2026: **212 testes aprovados, 1 ignorado** (o teste com o Ollama real, que só corre
-com `pytest -m ollama` e o Ollama instalado). Detalhes em [docs/TESTING.md](docs/TESTING.md).
+Resultado verificado em 18/11/2026: **223 testes aprovados**, incluindo o teste com o Ollama real (que é ignorado
+automaticamente se o Ollama não estiver em execução). Detalhes em [docs/TESTING.md](docs/TESTING.md).
 
 ## Estrutura
 
@@ -133,12 +139,13 @@ docs/                      documentação de produto, arquitetura, testes e apre
 - Aplicação local de **utilizador único**, sem autenticação (por isso só aceita ligações de `localhost`).
 - Não se liga ao LinkedIn: não publica, não envia mensagens e não recolhe métricas; métricas do LinkedIn só
   existem se forem introduzidas manualmente.
-- A qualidade do texto depende do modelo local; o modo de demonstração usa modelos de texto fixos.
+- A qualidade do texto depende do modelo local: o `qwen2.5:7b` ainda produz alguns termos de PT-BR e formatação
+  Markdown, que a aplicação assinala como avisos; todo o texto gerado exige revisão humana. O modo de demonstração
+  usa modelos de texto fixos.
 - Alguns textos internos do Streamlit (carregamento de ficheiros, seletor de datas, menus das tabelas) aparecem em
   inglês e não são configuráveis.
 - A correspondência de localização usa uma tabela simplificada distrito → região.
 - As medidas de privacidade implementadas **não tornam, por si só, o tratamento conforme ao RGPD**.
-- A geração com a IA local foi implementada e testada com respostas HTTP simuladas; ver docs/TESTING.md.
 
 ## Próximos passos
 

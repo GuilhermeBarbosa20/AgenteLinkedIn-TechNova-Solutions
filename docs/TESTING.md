@@ -12,6 +12,9 @@
 - **Funcionais (interface):** `streamlit.testing.v1.AppTest` — arranque, escolha do espaço, todas as páginas sem
   exceções, gerar e guardar uma publicação, validação do perfil, pergunta ao assistente.
 - **Opcional com Ollama real:** `pytest -m ollama` (ignorado automaticamente se o Ollama não estiver disponível).
+- **Avaliação de qualidade do modelo:** `scripts/evaluate_local_ai.py` corre um conjunto fixo de pedidos e gera um
+  relatório em `docs/evaluations/` (tempo, falhas de formato e avisos de PT-BR, números, ofertas, remetentes
+  inventados, falsa familiaridade e contradições do assistente).
 
 ## Comandos
 
@@ -31,9 +34,9 @@
 | test_content.py | 18 | Publicações, edição, transições, datas, métricas manuais, geração em modo demo |
 | test_csv_import.py | 26 | Separadores, codificações, BOM, sinónimos, vazio, limites, erros por linha, duplicados, colunas sensíveis, injeção, exportação |
 | test_scoring.py | 30 | Dimensões, critérios, dados em falta, pesos, limiares, explicação, histórico de pesos |
-| test_quality_checks.py | 8 | Números não fornecidos, PT-BR, falsa familiaridade, limites |
-| test_ai_local.py | 18 | Ollama simulado: indisponível, modelo, timeout, HTTP, vazio, JSON inválido e nova tentativa, registo |
-| test_ai_engine.py | 14 | Fornecedor demo, estratégia e versões, limites, esquema, proteção de prompts |
+| test_quality_checks.py | 15 | Números não fornecidos, PT-BR, falsa familiaridade, remetente inventado, ofertas, inglês, Markdown, contradições do assistente |
+| test_ai_local.py | 18 | Ollama simulado: indisponível, modelo, timeout, HTTP, vazio, JSON inválido e nova tentativa, registo; 1 teste com o Ollama real |
+| test_ai_engine.py | 17 | Fornecedor demo, estratégia e versões, títulos genéricos, limites, esquema, regras dos prompts v3, proteção de prompts |
 | test_messages.py | 13 | Geração, tipos que exigem histórico, aprovação obrigatória, envio manual atómico |
 | test_crm.py | 14 | Oportunidades, fases, motivo de perda, histórico, interações, filtros, eliminação |
 | test_dashboard.py | 5 | Todas as métricas contra as definições, evolução semanal, métricas manuais |
@@ -46,16 +49,29 @@
 
 | Data | Comando | Resultado |
 |---|---|---|
-| 18/11/2026 | `pytest` (Python 3.13.12, Windows 11) | **212 aprovados, 1 ignorado** (Ollama real indisponível), 14,4 s |
+| 18/11/2026 | `pytest` (Python 3.13.12, Windows 11), antes de instalar o Ollama | **212 aprovados, 1 ignorado** (Ollama indisponível), 14,4 s |
 | 18/11/2026 | `ruff check .` | Sem problemas |
 | 18/11/2026 | `scripts/check_environment.py` | Pronto para apresentar (Ollama indisponível → aviso) |
 | 18/11/2026 | Verificação manual no browser (1366×850) | Onboarding, dashboard, estratégia, criador (gerar), prospeção (importar CSV com erros), CRM (mover fase), mensagens; nenhum pedido de rede fora de `localhost` |
+| 18/11/2026 | `pytest -m ollama` (Ollama 0.40.16, `qwen2.5:7b`, RTX 3060) | **1 aprovado** (75 s, incluindo o carregamento inicial do modelo) |
+| 18/11/2026 | `pytest` com o Ollama em execução | **223 aprovados**, 14,6 s |
+| 18/11/2026 | `scripts/evaluate_local_ai.py` (prompts v1, v2, v3) | 13/13, 13/13 e 15/15 tarefas concluídas; JSON válido à primeira em todas; ver [evaluations/](evaluations/README.md) |
+| 18/11/2026 | Browser com IA local | Indicador «IA local — qwen2.5:7b»; publicação gerada em 6,4 s sem avisos; assistente com os 2 seguimentos em atraso corretos e dados exatos visíveis |
+
+## Tempos medidos com a IA local (qwen2.5:7b, RTX 3060)
+
+| Tarefa | Tempo típico |
+|---|---|
+| Primeira resposta depois de arrancar o Ollama (carregamento do modelo) | ~60–75 s → usar «Pré-carregar o modelo» antes de apresentar |
+| Estratégia completa (JSON) | ~30 s |
+| Publicação / 3 alternativas | 5–11 s |
+| Mensagem / transformação / hashtags | 1–6 s |
+| Assistente | 4–8 s |
 
 ## O que não foi verificado
 
-- **Geração com o Ollama real**: o Ollama não está instalado neste computador. O código do `LocalAIProvider` foi
-  escrito segundo a API documentada e testado com respostas simuladas; o teste real está preparado
-  (`pytest -m ollama`) mas não foi executado.
+- **Outros modelos** (por exemplo, `llama3.2:3b` para computadores sem GPU): o script de avaliação está pronto,
+  mas só foi executado com `qwen2.5:7b`.
 - **Instalação num clone limpo** a partir de outro computador: a instalação foi feita neste computador seguindo os
   mesmos passos do README.
 - **Teste com a rede física desligada**: verificou-se que não há pedidos fora de `localhost`, mas não se desligou
@@ -69,3 +85,7 @@
 - Ao abrir diretamente um endereço de página (ex.: `/prospecao`), o browser regista dois pedidos 404 internos do
   Streamlit (`/_stcore/health`), sem impacto.
 - A heurística de palavras-chave das necessidades é simples (radicais de 5 letras): pode haver falsos positivos.
+- O `qwen2.5:7b` ainda produz termos de PT-BR (sobretudo na estratégia) e Markdown nas publicações; a aplicação
+  assinala-os como avisos, mas há construções de PT-BR que as verificações não apanham (ex.: «Nossas soluções»,
+  «seu feedback»).
+- Com o Ollama em execução, o teste marcado `ollama` corre na bateria normal (acrescenta alguns segundos).

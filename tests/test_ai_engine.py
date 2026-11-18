@@ -114,6 +114,48 @@ def test_system_prompt_contains_rules():
     assert DATA_RULES in prompt
     assert "português de Portugal" in prompt
     assert "não inventes estatísticas" in prompt.lower()
+    # Regras acrescentadas na v2 dos prompts, após a avaliação com o modelo real
+    assert "Não inventes nomes de pessoas ou de empresas" in prompt
+    assert "diagnósticos gratuitos" in prompt
+    assert "informação interna" in prompt
+    assert "nunca uses frases em inglês" in prompt
+
+
+def test_message_prompt_forbids_sender_names_and_familiarity():
+    from growth_agent.ai.prompts import messages as message_prompt
+
+    assert "Não te apresentes com um nome próprio" in message_prompt.MESSAGE_RULES
+    assert "nunca como algo que o cliente disse" in message_prompt.MESSAGE_RULES
+    assert "Escreves em nome da empresa vendedora" in message_prompt.MESSAGE_RULES
+    assert message_prompt.VERSION_GENERATE == "message-v3"
+
+
+def test_generic_strategy_titles_are_replaced_by_description():
+    from growth_agent.schemas.ai_outputs import StrategyItem
+
+    item = StrategyItem(title="Pilar editorial 1", description="Casos práticos de automatização. Mais texto.",
+                        objective="Educar")
+    assert item.title == "Casos práticos de automatização"
+    assert StrategyItem(title="KPI 2", description="Reuniões marcadas por mês", objective="Medir").title == \
+        "Reuniões marcadas por mês"
+    assert StrategyItem(title="Automatização na prática", description="Desc", objective="Medir").title == \
+        "Automatização na prática"
+
+
+def test_assistant_prompt_includes_today_and_marks_overdue(services, prospect, engine):
+    from datetime import timedelta
+
+    from growth_agent.ai.prompts import assistant as assistant_prompt
+    from growth_agent.utils.dates import format_date, today_local
+
+    services.crm.create(prospect.id, follow_up_date=today_local() - timedelta(days=2))
+    tools = [t.as_dict() for t in services.assistant.gather("Que oportunidades precisam de acompanhamento?")]
+    overdue = next(t for t in tools if t["name"] == "overdue_followups")
+    assert "EM ATRASO há 2 dia(s)" in overdue["text"]
+    request = assistant_prompt.build_answer(ProfileService.as_context(services.profile.require()), "x", tools, [],
+                                            today=format_date(today_local()))
+    assert request.prompt.startswith(f"Data de hoje: {format_date(today_local())}.")
+    assert request.temperature <= 0.2
 
 
 def test_content_prompt_puts_user_input_inside_data_blocks(services, profile):

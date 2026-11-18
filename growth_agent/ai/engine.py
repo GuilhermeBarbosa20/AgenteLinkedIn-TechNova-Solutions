@@ -40,8 +40,8 @@ class Origin:
     def label(self) -> str:
         if self.is_demo:
             return "Resposta predefinida (modo de demonstração — não foi executada IA)"
-        seconds = self.duration_ms / 1000
-        return f"Gerado pela IA local ({self.model}) em {seconds:.1f} s · prompt {self.prompt_version}"
+        seconds = f"{self.duration_ms / 1000:.1f}".replace(".", ",")
+        return f"Gerado pela IA local ({self.model}) em {seconds} s · prompt {self.prompt_version}"
 
 
 @dataclass(frozen=True)

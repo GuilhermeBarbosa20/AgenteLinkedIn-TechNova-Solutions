@@ -113,7 +113,7 @@ def strategy(v: Vars) -> dict[str, Any]:
         "campaign_ideas": [
             _item("Mês da automatização",
                   "Quatro semanas de conteúdos sobre processos repetitivos, a terminar com um convite para "
-                  "um diagnóstico gratuito de 30 minutos.",
+                  "uma conversa de diagnóstico de 30 minutos.",
                   "Gerar pedidos de conversa num período concentrado."),
             _item("Guia «Antes de digitalizar»",
                   "Série de publicações em carrossel com uma lista de verificação para decisores.",

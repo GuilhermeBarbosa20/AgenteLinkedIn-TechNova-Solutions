@@ -33,6 +33,38 @@ Formato: o que foi testado → o que se aprendeu → o que mudou.
 - **Mudou:** durações em minutos e inteiros pequenos sem unidade deixam de ser assinalados; frases de familiaridade
   equivalentes deixam de aparecer em duplicado.
 
+## v0.2.0 — 18/11/2026 — IA local verificada com o modelo real
+
+Instalação do Ollama 0.40.16 e do `qwen2.5:7b`. Avaliação com 13–15 pedidos fixos através de
+`scripts/evaluate_local_ai.py` (relatórios em [evaluations/](evaluations/README.md)).
+
+### Iteração 5 — Prompts v1 com o modelo real
+- **Testado:** todas as tarefas de IA sobre os dados de demonstração.
+- **Aprendido:** tecnicamente tudo funcionou (13/13, JSON válido à primeira), mas as respostas inventavam o nome
+  do remetente («Sou a Ana»), ofertas («diagnóstico gratuito») e um cliente («LogisticaSoluções»), publicavam
+  objetivos comerciais internos, usavam «que mencionou» sem histórico e misturavam PT-BR e inglês. O assistente
+  trocou a data de um seguimento.
+- **Mudou (prompts v2):** regras de não inventar nomes nem ofertas em textos para clientes, informação interna
+  nunca publicada, registo formal sem «tu/vós/você», necessidades tratadas como hipóteses, «Escrevo-lhe da
+  <empresa>», data de hoje e itens «EM ATRASO» explícitos no assistente. Verificações novas: remetente inventado,
+  ofertas não previstas, frases em inglês, mais expressões de falsa familiaridade e de PT-BR.
+
+### Iteração 6 — Prompts v2
+- **Aprendido:** mensagens e publicações ficaram honestas, mas o assistente afirmou «Nenhuma oportunidade está em
+  atraso» (havia duas) e a estratégia passou a ter títulos genéricos («Pilar editorial 1»). Lição de produto:
+  **factos operacionais não devem depender do modelo**.
+- **Mudou (prompts v3 + salvaguardas):** o assistente guarda e mostra os dados exatos calculados pela aplicação
+  junto da resposta e avisa quando a resposta os contradiz; temperatura 0,1. Títulos genéricos da estratégia são
+  substituídos de forma determinística por um título derivado da descrição. Regras de saudação/assinatura,
+  perspetiva do vendedor e proibição de Markdown; aviso de Markdown nas publicações. A verificação de ofertas deixou
+  de se aplicar à estratégia (recomendar uma iniciativa gratuita é legítimo num documento interno).
+
+### Iteração 7 — Prompts v3
+- **Resultado:** assistente correto em 3/3 execuções; títulos específicos; mensagens com saudação, assinatura e
+  necessidades como hipóteses; sem nomes ou ofertas inventados. Persistem termos de PT-BR na estratégia e Markdown
+  nas publicações, assinalados pela aplicação.
+- **Pormenores corrigidos no browser:** vírgula decimal no tempo de geração; próximos seguimentos ordenados por data.
+
 ## Próximas iterações (planeadas)
 
 - Teste de usabilidade com 2–3 pessoas (USABILITY_TEST.md) e registo dos resultados aqui.

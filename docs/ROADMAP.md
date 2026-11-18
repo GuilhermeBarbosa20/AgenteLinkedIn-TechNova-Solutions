@@ -3,7 +3,8 @@
 ## Fase 1 — MVP local (concluída)
 
 Aplicação e IA locais; perfil, estratégia, conteúdos, calendário; prospeção por CSV com Lead Scoring explicável;
-mensagens com aprovação humana; CRM; dashboard; assistente; modo de demonstração; 212 testes automáticos.
+mensagens com aprovação humana; CRM; dashboard; assistente; modo de demonstração; 223 testes automáticos;
+IA local verificada com `qwen2.5:7b` em três iterações de prompts.
 
 ## Fase 2 — Validação com utilizadores (próximos 1–2 meses)
 

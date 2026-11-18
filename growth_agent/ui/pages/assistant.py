@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from growth_agent.services.assistant_service import SUGGESTED_QUESTIONS
+from growth_agent.services.assistant_service import SUGGESTED_QUESTIONS, consistency_warnings
 from growth_agent.ui import components as ui
 from growth_agent.ui.context import AppContext, require_context
 from growth_agent.utils.dates import format_datetime
@@ -56,19 +56,29 @@ def render() -> None:
 
     st.pills("Perguntas sugeridas", SUGGESTED_QUESTIONS, key="asst_suggested", on_change=_suggested)
 
-    for message in ctx.services.assistant.messages_of(conversation_id):
+    messages = ctx.services.assistant.messages_of(conversation_id)
+    last_assistant = max((m.id for m in messages if m.role == "assistant"), default=None)
+    for message in messages:
         with st.chat_message("user" if message.role == "user" else "assistant"):
             if message.role == "user":
                 st.text(message.content)
+                continue
+            for warning in consistency_warnings(message.content, message.sources or []):
+                st.warning(warning, icon=":material/report:")
+            ui.safe_markdown(message.content)
+            if message.provider == "demo":
+                st.caption(":material/science: Resposta predefinida (modo de demonstração)")
             else:
-                ui.safe_markdown(message.content)
-                if message.provider == "demo":
-                    st.caption(":material/science: Resposta predefinida (modo de demonstração)")
-                else:
-                    st.caption(f":material/memory: IA local ({message.model})")
-                if message.sources:
-                    with st.expander("Dados usados nesta resposta", icon=":material/dataset:"):
-                        for source in message.sources:
+                st.caption(f":material/memory: IA local ({message.model}) — confirma nos dados exatos abaixo")
+            if message.sources:
+                with st.expander("Dados exatos usados nesta resposta (calculados pela aplicação)",
+                                 icon=":material/dataset:", expanded=message.id == last_assistant):
+                    for source in message.sources:
+                        if isinstance(source, dict):
+                            if source.get("primary", True):
+                                st.markdown(f"**{source['label']}**")
+                                st.text(source["text"])
+                        else:  # conversas antigas guardavam apenas o nome da fonte
                             st.markdown(f"- {source}")
 
     typed = st.chat_input("Escreve uma pergunta…", max_chars=1500)
