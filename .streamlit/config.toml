@@ -1,0 +1,29 @@
+[server]
+# A aplicação não tem autenticação: escuta apenas neste computador.
+address = "localhost"
+port = 8501
+headless = true
+# Limite global de upload (MB). O limite efetivo de CSV é validado pela aplicação (Definições).
+maxUploadSize = 5
+
+[browser]
+# Sem envio de estatísticas de utilização para o exterior.
+gatherUsageStats = false
+serverAddress = "localhost"
+
+[client]
+# Não mostrar detalhes técnicos (stack traces) ao utilizador.
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F6F8"
+textColor = "#111827"
+borderColor = "#E5E7EB"
+baseRadius = "0.6rem"
+showWidgetBorder = true
+showSidebarBorder = true
+chartCategoricalColors = ["#4F46E5", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#64748B", "#14B8A6"]

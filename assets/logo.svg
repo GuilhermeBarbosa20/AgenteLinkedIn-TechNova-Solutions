@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="40" viewBox="0 0 240 40" role="img" aria-label="LinkedIn AI Growth Agent">
+  <rect x="2" y="4" width="32" height="32" rx="8" fill="#4F46E5"/>
+  <polyline points="9,27 16,20 21,24 28,13" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="28" cy="13" r="2.5" fill="#FFFFFF"/>
+  <text x="44" y="20" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Growth Agent</text>
+  <text x="44" y="34" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#6B7280">LinkedIn · IA local</text>
+</svg>

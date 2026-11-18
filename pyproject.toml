@@ -1,0 +1,24 @@
+[project]
+name = "linkedin-ai-growth-agent"
+version = "0.1.0"
+description = "MVP local de marketing e prospeção B2B com IA local (Ollama) e modo de demonstração."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+markers = [
+    "ollama: testes que exigem o Ollama real em execução (ignorados por defeito)",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:streamlit.*",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["E501"]

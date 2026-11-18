@@ -1,0 +1,24 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Dados locais (nunca versionar)
+data/runtime/
+*.db
+*.db-wal
+*.db-shm
+exports/
+
+# Segredos e configuração local
+.env
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

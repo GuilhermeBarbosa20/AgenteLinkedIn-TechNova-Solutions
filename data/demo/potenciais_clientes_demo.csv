@@ -1,0 +1,9 @@
+﻿empresa;setor;localizacao;dimensao;website;contacto;cargo;descricao;necessidades;notas
+Moldes Liz Precisão;Indústria transformadora;Leiria;75;www.moldesliz.example;Ana Correia;Diretora de Operações;Fabrico de moldes para injeção de plástico.;Planeamento manual da produção e falta de integração entre o ERP e as máquinas.;Empresa fictícia.
+Transportes Serra da Estrela;Logística e transportes;Guarda;48;www.serraestrela-transportes.example;Rui Fonseca;Responsável de Frota;Transporte rodoviário de mercadorias.;"Rotas planeadas em folhas de cálculo; dados de entregas dispersos.";Empresa fictícia.
+Laticínios Vale Verde;Agroalimentar;Braga;130;www.valeverde-laticinios.example;Teresa Nunes;Diretora de Qualidade;Produção de queijo e iogurte.;Registos de qualidade em papel e relatórios manuais.;Empresa fictícia.
+Ferragens Douro Comércio;Retalho e comércio;Vila Real;22;www.ferragensdouro.example;Miguel Rocha;Gerente;Loja e armazém de ferragens.;Gestão de stocks manual.;Empresa fictícia.
+Gabinete Contas Certas;Serviços profissionais;Lisboa;12;www.contascertas.example;Joana Matos;Sócia;Contabilidade para pequenas empresas.;Automatizar a receção de documentos de clientes.;Empresa fictícia.
+Metalúrgica Alto Minho;Metalomecânica;Viana do Castelo;Média;www.metalaltominho.example;;;Serralharia industrial.;;Faltam contacto e necessidades.
+Embalagens Ria Formosa;Indústria transformadora;Faro;300;www.riaformosa-embalagens.example;Paulo Teixeira;Diretor de Informática;Produção de embalagens de cartão.;Integração de sistemas e dados de produção.;Empresa fictícia.
+Panificadora Beira Alta;Agroalimentar;Viseu;260;www.beiraalta-pao.example;Luís Marques;Diretor de Operações;Panificação industrial.;"Encomendas diárias registadas à mão; falta de visibilidade sobre a produção.";Empresa fictícia.
