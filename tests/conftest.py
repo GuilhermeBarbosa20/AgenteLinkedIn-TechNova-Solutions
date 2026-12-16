@@ -13,6 +13,14 @@ from growth_agent.demo.seed import DEMO_PROFILE
 from growth_agent.services.container import Services, build_services
 
 
+@pytest.fixture(autouse=True)
+def _no_real_env_file(tmp_path, monkeypatch) -> None:  # noqa: ANN001
+    """Os testes nunca leem o .env real (pode ter as credenciais do LinkedIn do utilizador)."""
+    monkeypatch.setenv("GROWTH_AGENT_ENV_FILE", str(tmp_path / "sem-ficheiro.env"))
+    for key in ("LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "LINKEDIN_REDIRECT_URI", "LINKEDIN_SCOPES"):
+        monkeypatch.delenv(key, raising=False)
+
+
 @pytest.fixture
 def db(tmp_path) -> Iterator[Database]:  # noqa: ANN001
     database = Database(tmp_path / "test.db")

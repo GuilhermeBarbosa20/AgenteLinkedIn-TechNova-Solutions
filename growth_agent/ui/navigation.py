@@ -12,6 +12,7 @@ PAGES: dict[str, st.Page] = {}
 PAGE_DEFS: list[tuple[str, str, str, str]] = [
     ("dashboard", "Dashboard", ":material/dashboard:", "Início"),
     ("perfil", "Perfil", ":material/badge:", "Início"),
+    ("agente", "Agente IA", ":material/smart_toy:", "Marketing"),
     ("estrategia", "Estratégia IA", ":material/insights:", "Marketing"),
     ("conteudos", "Criador de conteúdos", ":material/edit_note:", "Marketing"),
     ("calendario", "Calendário editorial", ":material/calendar_month:", "Marketing"),
@@ -26,6 +27,7 @@ PAGE_DEFS: list[tuple[str, str, str, str]] = [
 
 def _renderers() -> dict[str, Callable[[], None]]:
     from growth_agent.ui.pages import (
+        agent,
         assistant,
         content,
         crm,
@@ -42,6 +44,7 @@ def _renderers() -> dict[str, Callable[[], None]]:
     return {
         "dashboard": dashboard.render,
         "perfil": profile.render,
+        "agente": agent.render,
         "estrategia": strategy.render,
         "conteudos": content.render,
         "calendario": editorial_calendar.render,

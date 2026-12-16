@@ -26,6 +26,13 @@ def test_generated_intro_has_no_false_familiarity(services, prospect, engine):
     report = services.messages.quality(prospect.id, text, char_limit=1000)
     assert not any(w.kind == "familiarity" for w in report.warnings)
     assert not any(w.kind == "numbers" for w in report.warnings)
+    assert not any(w.kind == "experience" for w in report.warnings)
+
+
+def test_claim_of_past_work_with_the_prospect_is_flagged(services, prospect):
+    text = f"Olá. Algo que já resolvemos para a {prospect.company_name}, como bem sabe."
+    report = services.messages.quality(prospect.id, text, char_limit=1000)
+    assert any(w.kind == "experience" and "próprio destinatário" in w.message for w in report.warnings)
 
 
 def test_alternatives(services, prospect, engine):

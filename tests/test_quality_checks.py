@@ -96,3 +96,69 @@ def test_assistant_contradiction_is_detected():
     assert consistency_warnings("Nenhuma oportunidade está em atraso.", sources)
     assert consistency_warnings("Há 2 seguimentos em atraso: A e B.", sources) == []
     assert consistency_warnings("Não há nada em atraso.", [{"name": "overdue_followups", "text": "Não há."}]) == []
+
+
+# --- Experiência anterior não sustentada --------------------------------------------------------
+
+def _claims(text: str, context: str = "", recipient: str = "") -> list[tuple[str, str, bool, bool]]:
+    return [(c.phrase, c.name, c.about_recipient, c.mention)
+            for c in qc.unsupported_experience(text, context, recipient=recipient)]
+
+
+def test_claim_of_past_work_with_the_recipient_is_flagged():
+    # Frase real da avaliação v6 (qwen2.5:7b): o nome está no contexto porque é o destinatário
+    text = ("Muitas empresas de logística enfrentam desafios como a integração entre sistemas de armazém e "
+            "faturação, algo que já resolvemos para a Transluz Logística. Gostaríamos de conversar.")
+    claims = _claims(text, context="Transluz Logística, S.A. Logística", recipient="Transluz Logística, S.A.")
+    assert claims == [("já resolvemos para a Transluz Logística", "Transluz Logística", True, False)]
+    assert _claims("Olá, Teste. Já trabalhámos juntos em 2023.", recipient="Empresa Teste")[0][2] is True
+    assert _claims("Implementámos para a Vougametal um sistema.", context="Vougametal Componentes",
+                   recipient="Vougametal Componentes, Lda.")[0][2] is True
+
+
+def test_named_client_must_exist_in_the_data():
+    assert _claims("Ajudámos a LogisticaSoluções a reduzir erros de faturação.", context="TechNova PME") == [
+        ("Ajudámos a LogisticaSoluções", "LogisticaSoluções", False, False)]
+    assert _claims("Ajudámos a Fábrica Lusa a reduzir erros.", context="Clientes: Fábrica Lusa") == []
+    # Perfil pessoal: experiência numa empresa que não consta do perfil
+    assert _claims("Trabalhei na Sonae durante três anos.", context="Analista de dados")[0][1] == "Sonae"
+    assert _claims("Trabalhei na Sonae durante três anos.", context="Experiência: Sonae (analista)") == []
+
+
+def test_invented_company_presented_as_a_real_case_is_flagged():
+    # Frase real da avaliação v1
+    text = "Numa manhã típica, a equipa da PME LogisticaSoluções enfrenta uma série de tarefas manuais."
+    assert _claims(text, context="TechNova Solutions PME")[0][1:] == ("PME LogisticaSoluções", False, True)
+    assert _claims("Na empresa TechNova Solutions acompanhamos cada projeto.", context="TechNova Solutions") == []
+    # Falso positivo encontrado na avaliação de 19/11: o nome do destinatário começa por «Empresa»
+    assert _claims("Gostaríamos de apoiar a Empresa Teste de Injeção nesse processo.",
+                   recipient="Empresa Teste de Injeção") == []
+
+
+def test_generic_experience_claims_need_support_in_the_data():
+    assert [c[0] for c in _claims("Temos casos de sucesso e clientes como grandes grupos.")] == [
+        "casos de sucesso", "clientes como"]
+    assert _claims("Já ajudámos várias PME do Norte.", context="Já ajudámos mais de 20 PME") == []
+    assert _claims("Já ajudámos várias PME do Norte.", context="Ajudamos PME a digitalizar")  # presente ≠ passado
+
+
+def test_present_tense_and_generic_terms_are_not_claims():
+    text = ("Ajudamos PME a digitalizar processos. Desenvolvemos software à medida para PME industriais. "
+            "Integrámos no ERP os registos de produção. Trabalhamos com equipas de operações.")
+    assert _claims(text) == []
+    # O nome do cliente não continua na linha seguinte
+    assert _claims("algo que já resolvemos para a Transluz\nGostaríamos de falar")[0][1] == "Transluz"
+
+
+def test_experience_warning_in_messages_and_posts():
+    message = qc.check_message("Olá, Nuno. Algo que já resolvemos para a Transluz Logística.",
+                               context="Transluz Logística, S.A.", char_limit=1000, has_contact_history=False,
+                               recipient="Transluz Logística, S.A.")
+    warning = next(w for w in message.warnings if w.kind == "experience")
+    assert "próprio destinatário" in warning.message
+    post = qc.check_post("Ajudámos a LogisticaSoluções a poupar tempo.", context="TechNova", char_limit=3000,
+                         max_hashtags=3)
+    assert any(w.kind == "experience" and "LogisticaSoluções" in w.message for w in post.warnings)
+    # A estratégia pode recomendar «casos de sucesso» (documento interno)
+    assert not any(w.kind == "experience" for w in qc.check_strategy("Partilhar casos de sucesso.",
+                                                                     context="").warnings)

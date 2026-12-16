@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 
 import requests
 
+from growth_agent.config import load_dotenv
 from growth_agent.services.errors import DomainError
 
 AUTHORIZATION_URL = "https://www.linkedin.com/oauth/v2/authorization"
@@ -49,6 +50,8 @@ class LinkedInSettings:
 
     @classmethod
     def from_env(cls) -> LinkedInSettings:
+        # A página de entrada é mostrada antes de qualquer outra configuração: o .env tem de ser lido aqui
+        load_dotenv()
         return cls(
             client_id=os.environ.get("LINKEDIN_CLIENT_ID", "").strip(),
             client_secret=os.environ.get("LINKEDIN_CLIENT_SECRET", "").strip(),

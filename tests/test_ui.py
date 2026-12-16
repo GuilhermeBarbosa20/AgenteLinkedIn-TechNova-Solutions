@@ -8,7 +8,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
-PAGES = ["dashboard", "perfil", "estrategia", "conteudos", "calendario", "linkedin", "prospecao", "mensagens", "crm",
+PAGES = ["dashboard", "perfil", "agente", "estrategia", "conteudos", "calendario", "linkedin", "prospecao", "mensagens", "crm",
          "assistente", "definicoes"]
 
 
@@ -179,3 +179,67 @@ def test_linkedin_plan_in_demo(data_dir):
 def test_account_tab_without_linkedin_config(data_dir):
     at = _page("definicoes", _user(data_dir))
     assert any("não está configurada" in i.value for i in at.info)
+
+
+def _posts(data_dir, user_id: int, workspace: str = "demo"):  # noqa: ANN001, ANN202
+    from growth_agent.constants import Workspace
+    from growth_agent.services.container import build_services
+    from growth_agent.workspace import open_workspace
+
+    db = open_workspace(data_dir / "users" / str(user_id), Workspace(workspace))
+    try:
+        return build_services(db).content.list()
+    finally:
+        db.dispose()
+
+
+def test_agent_conversation_proposal_saved_with_media(data_dir):
+    user_id = _user(data_dir)
+    at = _page("agente", user_id)
+    assert any("Modo de demonstração" in c.value for c in at.caption)
+    at.chat_input[0].set_value("Quero um carrossel sobre automatizar a faturação em PME").run()
+    assert not at.exception, at.exception
+    assert "faturação" in at.text_area(key="agent_p1_text").value
+    _button(at, "Guardar no calendário").click()
+    at.run()
+    assert not at.exception, at.exception
+    assert any("guardada no calendário" in s.value for s in at.success)
+    saved = [p for p in _posts(data_dir, user_id) if "faturação" in p.content]
+    assert saved and saved[0].media_kind == "document" and saved[0].status == "in_review"
+
+
+def test_content_creator_with_generated_card(data_dir):
+    user_id = _user(data_dir)
+    at = _page("conteudos", user_id)
+    at.text_input(key="cc_topic").input("Automatização de relatórios de produção")
+    _button(at, "Gerar publicação").click()
+    at.run()
+    at.session_state["cc_media_choice"] = "card"
+    at.run()
+    _button(at, "Escrever eu").click()
+    at.run()
+    assert not at.exception, at.exception
+    assert at.text_area(key="cc_media_c_title").value  # editor do gráfico com o texto inicial
+    assert any("configura primeiro a aplicação LinkedIn" in c.value for c in at.caption)
+    _button(at, "Guardar como rascunho").click()
+    at.run()
+    assert not at.exception, at.exception
+    post = next(p for p in _posts(data_dir, user_id) if "relatórios de produção" in p.title)
+    assert post.media_kind == "image" and post.media_file.endswith(".png")
+
+
+def test_linkedin_page_explains_own_data_in_real_workspace(data_dir):
+    from growth_agent.constants import Workspace
+    from growth_agent.demo.seed import DEMO_PROFILE
+    from growth_agent.services.container import build_services
+    from growth_agent.workspace import open_workspace
+
+    user_id = _user(data_dir, workspace="workspace")
+    db = open_workspace(data_dir / "users" / str(user_id), Workspace.REAL)
+    build_services(db).profile.save(dict(DEMO_PROFILE))
+    db.dispose()
+    at = _page("linkedin", user_id)
+    assert not at.exception, at.exception
+    assert any("O teu LinkedIn" in m.value for m in at.markdown)
+    assert any("r_member_social" in c.value for c in at.caption)
+    assert [m.label for m in at.metric][:4] == ["Publicações", "Com estatísticas", "Ligações", "Publicadas pela app"]

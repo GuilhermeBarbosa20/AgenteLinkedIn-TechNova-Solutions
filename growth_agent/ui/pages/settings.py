@@ -7,6 +7,7 @@ import streamlit as st
 from pydantic import ValidationError
 
 from growth_agent.ai.base import AIError
+from growth_agent.ai.claude_provider import CLAUDE_MODELS, EFFORT_LEVELS, api_key_configured
 from growth_agent.ai.factory import build_provider
 from growth_agent.config import RECOMMENDED_MODELS
 from growth_agent.constants import AI_MODE_LABELS, SCORING_CRITERIA, WORKSPACE_LABELS, AIMode, Workspace
@@ -38,6 +39,9 @@ PRIVACY_NOTICE = """
   publica no teu perfil quando o pedes, depois de aprovares o texto.
 - A IA local (Ollama) corre neste computador: os dados não são enviados para serviços externos. No modo de
   demonstração não há IA: as respostas são predefinidas.
+- **Exceção opcional — Claude:** se escolheres o modo Claude, os dados usados em cada pedido (perfil, publicações,
+  potenciais clientes, conversa com o agente) são enviados à Anthropic e cada pedido é pago na tua conta. A chave fica
+  apenas no ficheiro `.env`.
 - A aplicação não recolhe perfis de outras pessoas, não pesquisa no LinkedIn e não envia mensagens nem pedidos de
   ligação. Os dados do LinkedIn vêm dos ficheiros que tu exportas (os emails das ligações são ignorados).
 - Na importação, colunas com dados pessoais desnecessários (email, telefone, etc.) são ignoradas.
@@ -53,12 +57,49 @@ def _settings_error(exc: ValidationError) -> None:
         st.error(str(ctx_error) if ctx_error else f"Valor inválido em «{error['loc'][0]}».", icon=":material/error:")
 
 
+def _claude_section(ctx: AppContext) -> None:
+    cfg = ctx.config
+    with st.expander("Claude (API da Anthropic) — opcional e pago", icon=":material/psychology:",
+                     expanded=cfg.ai_mode == AIMode.CLAUDE):
+        st.warning("Com o Claude, cada pedido **é pago** na tua conta da Anthropic, precisa de Internet e **envia à "
+                   "Anthropic** os dados usados no pedido (perfil, publicações, potenciais clientes e conversa com o "
+                   "agente). Os outros modos não enviam nada para fora deste computador.", icon=":material/payments:")
+        if api_key_configured():
+            st.caption("Chave da API encontrada no ficheiro .env (não é mostrada nem guardada noutro sítio).")
+        else:
+            st.markdown("1. Cria uma chave em **console.anthropic.com → API Keys** (a conta precisa de crédito).\n"
+                        "2. Acrescenta ao ficheiro `.env` na pasta do projeto: `ANTHROPIC_API_KEY=<a tua chave>`\n"
+                        "3. Reinicia a aplicação e escolhe «Claude» acima.")
+        with st.form("set_claude"):
+            models = list(dict.fromkeys([cfg.claude_model, *CLAUDE_MODELS]))
+            c1, c2 = st.columns(2)
+            model = c1.selectbox("Modelo", models, index=0, format_func=lambda m: CLAUDE_MODELS.get(m, m))
+            effort = c2.segmented_control("Esforço de raciocínio", list(EFFORT_LEVELS), default=cfg.claude_effort,
+                                          format_func={"low": "Baixo", "medium": "Médio", "high": "Alto"}.get,
+                                          help="Mais esforço: respostas mais cuidadas, mais lentas e mais caras.")
+            if st.form_submit_button("Guardar Claude", icon=":material/save:"):
+                try:
+                    ctx.store.update(claude_model=model, claude_effort=effort or cfg.claude_effort)
+                except ValidationError as exc:
+                    _settings_error(exc)
+                else:
+                    clear_provider_status()
+                    ui.flash("Configuração do Claude guardada.")
+                    st.rerun()
+        if st.button("Testar Claude", icon=":material/network_check:", key="test_claude",
+                     help="Confirma a chave e o modelo sem gerar texto (não tem custo)."):
+            clear_provider_status()
+            result = build_provider(cfg.model_copy(update={"ai_mode": AIMode.CLAUDE})).status()
+            (st.success if result.available else st.error)(result.message)
+
+
 def _ai_tab(ctx: AppContext) -> None:
     cfg = ctx.config
     modes = list(AIMode)
     mode = st.radio("Modo de IA", modes, index=modes.index(cfg.ai_mode), format_func=lambda v: AI_MODE_LABELS[v],
                     horizontal=True, key="set_mode",
-                    captions=["Gera texto com um modelo a correr neste computador.",
+                    captions=["Gratuito, neste computador, sem Internet.",
+                              "Mais capaz; pago por utilização, com Internet; os dados vão para a Anthropic.",
                               "Sem IA: respostas predefinidas, sempre identificadas como tal."])
     if mode != cfg.ai_mode:
         ctx.store.update(ai_mode=mode)
@@ -66,10 +107,12 @@ def _ai_tab(ctx: AppContext) -> None:
         ui.flash(f"Modo alterado para «{AI_MODE_LABELS[mode]}».")
         st.rerun()
 
-    status = provider_status(cfg) if cfg.ai_mode == AIMode.LOCAL else None
+    status = provider_status(cfg) if cfg.ai_mode != AIMode.DEMO else None
     if status is not None:
         (st.success if status.available else st.error)(status.message)
 
+    _claude_section(ctx)
+    st.divider()
     with st.form("set_ai"):
         st.markdown("**Ligação ao Ollama**")
         c1, c2 = st.columns(2)

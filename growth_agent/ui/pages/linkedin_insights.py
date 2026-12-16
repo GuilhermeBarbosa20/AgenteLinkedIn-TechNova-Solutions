@@ -294,6 +294,41 @@ def _confirm_delete(ctx: AppContext) -> None:
         st.rerun()
 
 
+DOWNLOAD_DATA_URL = "https://www.linkedin.com/mypreferences/d/download-my-data"
+
+
+def _my_linkedin(ctx: AppContext) -> None:
+    """Estado dos dados do LinkedIn do próprio utilizador e o que falta para a análise ser sobre ele."""
+    counts = ctx.services.linkedin.counts()
+    with st.container(border=True):
+        head, status = st.columns([3, 2], vertical_alignment="center")
+        head.markdown("**O teu LinkedIn**")
+        if ctx.linkedin_token is not None:
+            status.success("Ligado nesta sessão", icon=":material/link:")
+        else:
+            status.caption(":material/link_off: Não ligado nesta sessão (necessário só para publicar).")
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Publicações", counts["posts"])
+        c2.metric("Com estatísticas", counts["posts_with_metrics"])
+        c3.metric("Ligações", counts["contacts"])
+        c4.metric("Publicadas pela app", counts["app_posts"])
+        if counts["posts_with_metrics"] == 0:
+            st.markdown(
+                "Para a análise, o plano e o agente trabalharem com **o teu** LinkedIn, importa os teus dados:\n"
+                f"1. Pede a cópia dos teus dados ao LinkedIn ([abrir a página]({DOWNLOAD_DATA_URL})) — o ficheiro "
+                "chega por email, normalmente em minutos (publicações e ligações) ou até 24 horas (arquivo completo).\n"
+                "2. Exporta as estatísticas das tuas publicações: o teu perfil → Análises → Impressões das "
+                "publicações → Exportar.\n"
+                "3. Importa os dois ficheiros no separador **Importar dados**.")
+            st.caption("Porquê por ficheiro? O LinkedIn só dá acesso às publicações e estatísticas de um membro por "
+                       "API a parceiros aprovados (permissão r_member_social), por isso esta aplicação não as pode "
+                       "ler diretamente. As publicações feitas através da aplicação ficam registadas aqui e as "
+                       "estatísticas juntam-se quando importares a exportação.")
+        elif counts["app_posts"]:
+            st.caption("As publicações feitas pela aplicação recebem estatísticas quando voltares a importar a "
+                       "exportação do LinkedIn.")
+
+
 def render() -> None:
     ctx = require_context()
     ui.page_header("Análise LinkedIn", "Plano de publicações, desempenho, hashtags e rede, com base no teu perfil e "
@@ -301,6 +336,8 @@ def render() -> None:
     ui.require_profile(ctx)
     if ctx.is_demo_workspace:
         st.info("Espaço de demonstração: as publicações, estatísticas e ligações são fictícias.", icon=":material/science:")
+    else:
+        _my_linkedin(ctx)
     tabs = st.tabs(["Plano de publicações", "Desempenho", "Hashtags", "Rede", "Importar dados"], key="li_tabs")
     with tabs[0]:
         _plan_tab(ctx)

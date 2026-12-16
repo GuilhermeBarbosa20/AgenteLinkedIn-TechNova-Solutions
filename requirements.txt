@@ -7,3 +7,5 @@ pydantic==2.14.3
 requests==2.34.2
 tzdata==2026.6
 openpyxl==3.1.5
+# Opcional (modo Claude, pago): SDK oficial da Anthropic, licença Apache-2.0
+anthropic==2.12.0

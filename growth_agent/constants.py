@@ -22,11 +22,13 @@ WORKSPACE_LABELS: dict[str, str] = {
 
 class AIMode(StrEnum):
     LOCAL = "local"
+    CLAUDE = "claude"
     DEMO = "demo"
 
 
 AI_MODE_LABELS: dict[str, str] = {
     AIMode.LOCAL: "IA local (Ollama)",
+    AIMode.CLAUDE: "Claude (API da Anthropic, pago)",
     AIMode.DEMO: "Demonstração (respostas predefinidas)",
 }
 

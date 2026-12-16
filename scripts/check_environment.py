@@ -80,6 +80,11 @@ def check_data() -> bool:
     linkedin = LinkedInSettings.from_env()
     print(f"{OK if linkedin.configured else WARN} LinkedIn (Entrar/Publicar): "
           + ("configurado" if linkedin.configured else "não configurado (opcional; ver docs/LINKEDIN_SETUP.md)"))
+    from growth_agent.ai.claude_provider import api_key_configured
+
+    print(f"{OK if api_key_configured() else WARN} Claude (opcional, pago): "
+          + ("chave da API presente no .env (não testada aqui; usa Definições → IA → Testar Claude)"
+             if api_key_configured() else "não configurado — a aplicação funciona com o Ollama ou a demonstração"))
     for name in ("potenciais_clientes_demo.csv", "potenciais_clientes_com_erros.csv"):
         path = ROOT / "data" / "demo" / name
         print(f"{OK if path.is_file() else FAIL} Ficheiro de demonstração {name}")

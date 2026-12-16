@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 18/11/2026.
+Última atualização: 22/11/2026.
 
 ## Estado por módulo
 
@@ -21,7 +21,12 @@
 | Perfil pessoal | ✅ Concluído | Prompts e verificações para os dois tipos |
 | Importação do LinkedIn (ficheiros oficiais) | ✅ Concluído | Testado com ficheiros sintéticos |
 | Análise LinkedIn (plano, desempenho, hashtags, rede) | ✅ Concluído | |
-| Entrar com LinkedIn / Publicar | ⚠️ Implementado | Testado só com HTTP simulado; requer aplicação do utilizador no LinkedIn |
+| Entrar com LinkedIn | ✅ Concluído | Verificado com uma aplicação LinkedIn real a 19/11/2026 |
+| Publicar no LinkedIn (texto, imagem, vídeo) | ⚠️ Implementado | Testado só com HTTP simulado |
+| Publicar documento PDF e sondagem | ⚠️ Implementado | Testado só com HTTP simulado; acesso self-serve por confirmar |
+| Agente IA | ✅ Concluído | Avaliado com o qwen2.5:7b; Claude por testar com chave real |
+| Gráficos e carrosséis (média) | ✅ Concluído | Desenhados localmente |
+| Claude (opcional, pago) | ⚠️ Implementado | Testado com cliente simulado |
 
 ## Definição de concluído (secção 31 do master prompt)
 
@@ -41,7 +46,7 @@
 | Dados persistem após reinício | ✅ `test_persistence.py` |
 | Funciona com a rede desligada | ⚠️ Sem pedidos fora de `localhost` (verificado); rede não desligada fisicamente |
 | Cenários de erro tratados | ✅ Ver ARCHITECTURE.md |
-| Todos os testes passam e estão registados | ✅ 286 aprovados (incluindo o teste com o Ollama real) |
+| Todos os testes passam e estão registados | ✅ 336 aprovados (incluindo o teste com o Ollama real) |
 | Guião ensaiado dentro do tempo | ❌ Por fazer (ensaio humano) |
 | Demonstração não depende do LinkedIn | ✅ (a ligação é opcional; a demonstração usa dados fictícios) |
 | Limitações documentadas | ✅ |
@@ -49,8 +54,8 @@
 ## Próximos passos
 
 1. ~~Instalar o Ollama e o modelo `qwen2.5:7b`; testar a geração real.~~ Feito a 18/11/2026 (3 iterações de prompts).
-2. Criar uma aplicação no LinkedIn Developer Portal (utilizador) e testar Entrar com LinkedIn e Publicar
-   (docs/LINKEDIN_SETUP.md); confirmar se `http://localhost` é aceite.
+2. ~~Criar a aplicação no LinkedIn Developer Portal e testar Entrar com LinkedIn.~~ Feito a 19/11/2026
+   (`http://localhost` aceite). Falta testar **Publicar** com uma publicação real.
 3. Testar a importação com o ZIP e o XLSX reais do utilizador.
 4. Avaliar um modelo leve (`llama3.2:3b`) com `scripts/evaluate_local_ai.py` para computadores sem GPU.
 5. Ensaiar o guião de 7 minutos (com e sem IA local) e cronometrar.

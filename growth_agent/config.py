@@ -34,6 +34,7 @@ ENV_AI_MODE = "GROWTH_AGENT_AI_MODE"
 ENV_OLLAMA_URL = "OLLAMA_URL"
 ENV_OLLAMA_MODEL = "OLLAMA_MODEL"
 ENV_OLLAMA_TIMEOUT = "OLLAMA_TIMEOUT_S"
+ENV_CLAUDE_MODEL = "CLAUDE_MODEL"
 
 RECOMMENDED_MODELS: dict[str, str] = {
     "qwen2.5:7b": "Recomendado (≈4,7 GB). Bom equilíbrio entre qualidade em português e velocidade. Licença Apache 2.0.",
@@ -42,8 +43,11 @@ RECOMMENDED_MODELS: dict[str, str] = {
 
 
 def load_dotenv(path: Path | None = None) -> None:
-    """Carrega um ficheiro .env simples (CHAVE=valor) sem sobrepor variáveis já definidas."""
-    env_path = path or PROJECT_ROOT / ".env"
+    """Carrega um ficheiro .env simples (CHAVE=valor) sem sobrepor variáveis já definidas.
+
+    ``GROWTH_AGENT_ENV_FILE`` indica outro ficheiro (os testes usam-no para nunca lerem o .env real).
+    """
+    env_path = path or Path(os.environ.get("GROWTH_AGENT_ENV_FILE") or PROJECT_ROOT / ".env")
     if not env_path.is_file():
         return
     try:
@@ -88,6 +92,10 @@ class AppConfig(BaseModel):
     workspace: Workspace | None = None
     ai_mode: AIMode = AIMode.DEMO
     ollama_url: str = "http://127.0.0.1:11434"
+    # Claude (opcional, pago): só o modelo e o esforço ficam aqui; a chave fica apenas no .env
+    claude_model: str = Field(default="claude-opus-5-5", min_length=1, max_length=80)
+    claude_effort: str = Field(default="medium", pattern="^(low|medium|high)$")
+    claude_max_tokens: int = Field(default=16000, ge=1024, le=64000)
     ollama_model: str = Field(default="qwen2.5:7b", min_length=1, max_length=120)
     ollama_timeout_s: int = Field(default=120, ge=10, le=900)
     ollama_num_ctx: int = Field(default=8192, ge=2048, le=131072)
@@ -116,6 +124,8 @@ def _env_defaults() -> dict[str, object]:
         values["ollama_model"] = model
     if timeout := os.environ.get(ENV_OLLAMA_TIMEOUT):
         values["ollama_timeout_s"] = timeout
+    if claude_model := os.environ.get(ENV_CLAUDE_MODEL):
+        values["claude_model"] = claude_model
     return values
 
 

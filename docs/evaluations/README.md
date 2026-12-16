@@ -15,7 +15,7 @@ por isso a comparação deve ser lida em conjunto com as respostas completas de 
 | Estratégia | 39 s | 30 s | 30 s | 33 s |
 | Remetente com nome inventado nas mensagens | Sim («Sou a Ana», «sou o João») | Não | Não | Não |
 | Ofertas inventadas («diagnóstico gratuito») | Sim | Não (em textos para clientes) | Não | 1 «gratuito» nas alternativas (assinalado) |
-| Empresa cliente inventada | Sim («LogisticaSoluções») | Não | Não | 1 alternativa de mensagem: «já resolvemos para a Transluz Logística» (o próprio destinatário; **não detetado**) |
+| Empresa cliente inventada | Sim («LogisticaSoluções») | Não | Não | 1 alternativa de mensagem: «já resolvemos para a Transluz Logística» (o próprio destinatário) |
 | Objetivos internos publicados | Sim (carrossel) | Não | Não | Não |
 | Assistente: seguimentos em atraso corretos | Data trocada (1 execução) | Afirmou «nenhuma em atraso» | **3/3 corretos** | **3/3 corretos** |
 | Títulos da estratégia | Específicos | Genéricos («Pilar editorial 1») | Específicos | Específicos |
@@ -36,5 +36,17 @@ isolados durante o desenvolvimento (ver CHANGELOG, iteração 8). A v6 mostra qu
 real: uma alternativa de mensagem inventou experiência com o próprio destinatário — a revisão humana continua
 obrigatória.
 
+**Verificação de experiência não sustentada (19/11/2026):** acrescentada depois da v6. Aplicada às respostas
+guardadas de v1 a v6, assinala exatamente os dois casos verdadeiros («PME LogisticaSoluções» na v1 e «já
+resolvemos para a Transluz Logística» na v6). Uma nova execução com os prompts v6
+([relatório](qwen2.5_7b_2026-11-19_prompts-v6-verificacao-experiencia.md)) teve 15/15 tarefas, não repetiu a
+experiência inventada e revelou um falso positivo da verificação, entretanto corrigido.
+
 Relatórios: [v1](qwen2.5_7b_2026-11-18_prompts-v1.md) · [v2](qwen2.5_7b_2026-11-18_prompts-v2.md) ·
-[v3](qwen2.5_7b_2026-11-18_prompts-v3.md) · [v6](qwen2.5_7b_2026-11-18_prompts-v6.md)
+[v3](qwen2.5_7b_2026-11-18_prompts-v3.md) · [v6](qwen2.5_7b_2026-11-18_prompts-v6.md) ·
+[v6 + verificação de experiência](qwen2.5_7b_2026-11-19_prompts-v6-verificacao-experiencia.md) ·
+[v6 + média e agente](qwen2.5_7b_2026-11-22_prompts-v6-media-agent-v1.md) · [agente v2](qwen2.5_7b_2026-11-22_agent-v2.md)
+
+**Média e agente (22/11/2026):** gráfico, carrossel e sondagem com JSON válido à primeira e sem avisos; o agente-v1
+não entregava propostas em pedidos completos — corrigido com o agent-v2 e um complemento determinístico da média
+(9/9 pedidos explícitos). O modo Claude ainda não foi avaliado (sem chave da API).

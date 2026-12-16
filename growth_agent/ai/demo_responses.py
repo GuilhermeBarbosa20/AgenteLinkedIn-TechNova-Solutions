@@ -498,7 +498,87 @@ def insights_performance(v: Vars) -> str:
     return "\n".join(lines)
 
 
+# --- Média e agente de conversa -----------------------------------------------------------------------
+
+def _sentences(text: str) -> list[str]:
+    import re
+
+    parts = [s.strip(" -•\t") for s in re.split(r"(?<=[.!?])\s+|\n+", text or "") if s.strip()]
+    return [p for p in parts if not p.startswith("#") and len(p) > 12]
+
+
+def _short(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip(" ,;:") + "…"
+
+
+def media_card(v: Vars) -> dict[str, Any]:
+    sentences = _sentences(v.get("text", ""))
+    title = _short(sentences[0], 90) if sentences else "Uma ideia para levar desta publicação"
+    template = v.get("template") or ("tips" if len(sentences) >= 4 else "statement")
+    if template == "number":
+        template = "statement"  # sem número fornecido, o modo de demonstração nunca inventa um
+    if template == "tips":
+        return {"template": "tips", "title": title, "lines": [_short(s, 70) for s in sentences[1:5]], "highlight": ""}
+    if template == "quote":
+        return {"template": "quote", "title": title, "lines": [v.get("company") or ""], "highlight": ""}
+    subtitle = [_short(sentences[1], 70)] if len(sentences) > 1 else []
+    return {"template": "statement", "title": title, "lines": subtitle, "highlight": ""}
+
+
+def media_carousel(v: Vars) -> dict[str, Any]:
+    count = int(v.get("slides") or 5)
+    sentences = _sentences(v.get("text", "")) or ["Ideias práticas para começar"]
+    slides = [{"title": _short(sentences[0], 60), "body": "Um guia rápido em poucos passos"}]
+    for i, sentence in enumerate(sentences[1:count - 1], start=1):
+        slides.append({"title": f"Passo {i}", "body": _short(sentence, 220)})
+    while len(slides) < count - 1:
+        slides.append({"title": f"Passo {len(slides)}", "body": "Acrescenta aqui um ponto concreto da tua experiência."})
+    slides.append({"title": "E na tua empresa?", "body": "Conta nos comentários como fazes. Segue o perfil para mais."})
+    return {"slides": slides[:count]}
+
+
+def media_poll(v: Vars) -> dict[str, Any]:
+    services = _services(v)
+    options = [_short(s, 30) for s in services[:3]] + ["Outro tema"]
+    return {"question": _short("Que tema gostaria de ver tratado nas próximas publicações?", 140),
+            "options": list(dict.fromkeys(options))[:4], "duration": "SEVEN_DAYS"}
+
+
+def agent_turn(v: Vars) -> dict[str, Any]:
+    message = " ".join(str(v.get("message", "")).split())
+    lowered = message.lower()
+    history = v.get("history") or []
+    if len(message.split()) < 4 and not history:
+        return {"reply": "Olá! Sou o agente de conteúdos (modo de demonstração: respostas predefinidas, sem IA). "
+                         "Sobre que tema queres publicar e qual é o objetivo — mostrar experiência, gerar "
+                         "conversas com clientes ou atrair oportunidades de trabalho?", "proposal": None}
+    topic = _short(message.rstrip("?.!"), 120)
+    text = (f"{topic[:1].upper()}{topic[1:]}.\n\nNa prática, o mais importante é começar por um passo pequeno e "
+            "medir o efeito antes de avançar.\n\nComo está a abordar este tema na sua organização?")
+    proposal: dict[str, Any] = {"title": _short(topic, 120), "text": text, "media": "card", "card": None,
+                                "carousel": None, "poll": None}
+    if "sondagem" in lowered or "pergunta" in lowered:
+        proposal.update(media="poll", poll=media_poll(v))
+    elif "carrossel" in lowered or "passo" in lowered or "guia" in lowered:
+        proposal.update(media="carousel", carousel=media_carousel({**v, "text": text, "slides": 5}))
+    elif "vídeo" in lowered or "video" in lowered:
+        proposal.update(media="video")
+    else:
+        proposal["card"] = media_card({**v, "text": text, "template": "statement"})
+    reply = ("Preparei uma proposta com base no que disseste (modo de demonstração: texto predefinido, sem IA). "
+             "Revê o texto, ajusta a média se quiseres e decide se guardas no calendário ou publicas.")
+    stats = v.get("stats") or {}
+    if stats.get("weekdays"):
+        reply += f" Segundo as tuas estatísticas, {stats['weekdays'][0]['day']} tem tido melhor desempenho."
+    return {"reply": reply, "proposal": proposal}
+
+
 RESPONDERS: dict[str, Callable[[Vars], Any]] = {
+    "media.card": media_card,
+    "media.carousel": media_carousel,
+    "media.poll": media_poll,
+    "agent.turn": agent_turn,
     "insights.plan": insights_plan,
     "insights.performance": insights_performance,
     "strategy.generate": strategy,

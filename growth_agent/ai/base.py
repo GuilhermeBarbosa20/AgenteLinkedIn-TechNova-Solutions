@@ -18,6 +18,8 @@ class AIErrorCode(StrEnum):
     HTTP_ERROR = "http_error"
     INPUT_TOO_LARGE = "input_too_large"
     UNSUPPORTED = "unsupported"
+    NOT_CONFIGURED = "not_configured"
+    REFUSED = "refused"
 
 
 class AIError(Exception):

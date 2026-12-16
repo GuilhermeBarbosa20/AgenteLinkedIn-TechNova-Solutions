@@ -113,7 +113,8 @@ class MessageService:
         if profile is not None:
             context_parts += [str(v) for v in ProfileService.as_context(profile).values()]
         return check_message(text, context="\n".join(context_parts), char_limit=char_limit,
-                             has_contact_history=self.crm.has_contact_history(prospect_id))
+                             has_contact_history=self.crm.has_contact_history(prospect_id),
+                             recipient=prospect["company_name"] or "")
 
     # --- Ciclo de vida -------------------------------------------------------------------------------
 

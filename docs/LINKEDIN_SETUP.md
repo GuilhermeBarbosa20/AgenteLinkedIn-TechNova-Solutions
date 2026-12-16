@@ -4,7 +4,8 @@ Esta configuração é **opcional**. Sem ela, a aplicação funciona com contas 
 LinkedIn por ficheiro. Com ela, passas a poder:
 
 - **Entrar com LinkedIn** (login oficial: nome, email e foto);
-- **Publicar no LinkedIn** com um clique as publicações que aprovaste no calendário.
+- **Publicar no LinkedIn** com um clique a partir do criador de conteúdos, do calendário ou do agente, com texto,
+  imagem (gráfico gerado ou tua), vídeo teu, documento PDF (carrossel) ou sondagem.
 
 Tudo usa apenas produtos de acesso livre do LinkedIn, sem custos: «Sign In with LinkedIn using OpenID Connect»
 e «Share on LinkedIn». Verificado na documentação oficial a 18/11/2026.
@@ -35,6 +36,10 @@ e «Share on LinkedIn». Verificado na documentação oficial a 18/11/2026.
 7. Na aplicação: **Entrar com LinkedIn** na página inicial, ou, numa conta já existente,
    **Definições → Conta → Ligar o LinkedIn**.
 
+**Verificado a 19/11/2026:** o portal aceitou `http://localhost:8501/` e «Entrar com LinkedIn» funcionou com uma
+aplicação real (conta criada, `state` usado uma única vez, nenhum token gravado em disco). A publicação ainda não
+foi testada com o LinkedIn real.
+
 ## Se o portal não aceitar `http://localhost`
 
 A documentação do LinkedIn mostra endereços de retorno em HTTPS. Se o portal recusar `http://localhost:8501/`:
@@ -44,8 +49,21 @@ A documentação do LinkedIn mostra endereços de retorno em HTTPS. Se o portal 
    `streamlit run app.py --server.sslCertFile localhost.pem --server.sslKeyFile localhost-key.pem`
 3. Usa `https://localhost:8501/` no portal e em `LINKEDIN_REDIRECT_URI`.
 
-Este passo não foi testado neste projeto: a integração foi verificada com respostas simuladas (ver
-docs/TESTING.md), porque requer credenciais reais do LinkedIn.
+Este passo (HTTPS) não foi necessário nem testado neste projeto.
+
+## Tipos de publicação e API usada
+
+| Tipo | API | Estado |
+|---|---|---|
+| Texto | `POST /v2/ugcPosts` (Share on LinkedIn) | Documentado para o produto que tens |
+| Imagem (gráfico gerado ou tua) | `POST /v2/assets?action=registerUpload` + envio + `ugcPosts` (`IMAGE`) | Documentado para o produto que tens |
+| Vídeo (MP4 teu, até 200 MB na aplicação) | Igual, com a receita `feedshare-video` (`VIDEO`) | Documentado para o produto que tens |
+| Documento PDF (carrossel) | `POST /rest/documents?action=initializeUpload` + envio + `POST /rest/posts` | A documentação lista `w_member_social`, mas não diz se o produto self-serve basta |
+| Sondagem | `POST /rest/posts` com `content.poll` (2–4 opções, até 30 caracteres; pergunta até 140) | Idem |
+
+As chamadas `/rest` usam o cabeçalho `Linkedin-Version` (por defeito `202611`; muda-o em `LINKEDIN_API_VERSION` no
+`.env` — cada versão é suportada pelo LinkedIn durante pelo menos um ano). Se o LinkedIn recusar documentos ou
+sondagens (403), publica como imagem ou só texto; o carrossel em PDF também pode ser descarregado e publicado à mão.
 
 ## O que a aplicação faz com o LinkedIn — e o que não faz
 
@@ -64,4 +82,5 @@ com uso comercial. Por isso, as estatísticas entram por ficheiro (Perfil → An
 - O token do LinkedIn dura 60 dias, mas a aplicação só o guarda durante a sessão: ao entrares de novo, liga outra
   vez o LinkedIn para publicar (a autorização é imediata se já a tiveres dado).
 - Limite do LinkedIn: 150 pedidos de publicação por membro por dia.
-- Publicação apenas de texto (sem imagens nem vídeos nesta versão).
+- Documentos e sondagens ainda não foram testados com o LinkedIn real (só com respostas simuladas).
+- Os vídeos são enviados num único pedido; ficheiros muito grandes podem falhar (limite de 200 MB na aplicação).

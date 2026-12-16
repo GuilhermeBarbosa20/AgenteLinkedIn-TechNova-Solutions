@@ -56,13 +56,18 @@ def _text_of(result: Any) -> str:
     return data.model_dump_json(indent=2)
 
 
-def _warnings(text: str, context: str, *, message: bool = False) -> list[str]:
+def _warnings(text: str, context: str, *, recipient: str | None = None) -> list[str]:
+    """Avisos das verificações automáticas; ``recipient`` só é dado nas mensagens (empresa destinatária)."""
     found = [f"PT-BR: «{term}»" for term, _ in qc.ptbr_terms(text)]
     found += [f"Número não fornecido: {n}" for n in qc.unsupported_numbers(text, context)]
     found += [f"Oferta não prevista: «{o}»" for o in qc.unsupported_offers(text, context)]
     if qc.english_words(text):
         found.append("Inglês: " + ", ".join(qc.english_words(text)[:5]))
-    if message:
+    for claim in qc.unsupported_experience(text, context, recipient=recipient or ""):
+        label = ("Trabalho anterior com o destinatário" if claim.about_recipient
+                 else "Empresa citada sem dados" if claim.mention else "Experiência não sustentada")
+        found.append(f"{label}: «{claim.phrase}»")
+    if recipient is not None:
         found += [f"Falsa familiaridade: «{p}»" for p in qc.false_familiarity(text)]
         found += [f"Remetente inventado: «{n}»" for n in qc.invented_sender(text, context)]
     return found
@@ -123,33 +128,46 @@ def run(model: str, url: str, timeout: int) -> tuple[list[CaseResult], dict[str,
         extra.extend(f"Pilar com título genérico: {t}" for t in generic)
         return result
 
-    cases: list[tuple[str, Callable[[], Any], str | None, bool]] = [
-        ("Estratégia (JSON)", strategy_case, None, False),
-        ("Publicação educativa", post_case, profile_ctx + educational.model_dump_json(), False),
-        ("Publicação em carrossel", lambda: sv.content.generate(engine, carousel), profile_ctx, False),
-        ("3 alternativas (JSON)", lambda: sv.content.alternatives(engine, educational), profile_ctx, False),
+    # (nome, função, contexto das verificações, destinatário — só nas mensagens)
+    cases: list[tuple[str, Callable[[], Any], str | None, str | None]] = [
+        ("Estratégia (JSON)", strategy_case, None, None),
+        ("Publicação educativa", post_case, profile_ctx + educational.model_dump_json(), None),
+        ("Publicação em carrossel", lambda: sv.content.generate(engine, carousel), profile_ctx, None),
+        ("3 alternativas (JSON)", lambda: sv.content.alternatives(engine, educational), profile_ctx, None),
         ("Encurtar publicação", lambda: sv.content.transform(engine, shared.get("post", ""), "shorten"),
-         profile_ctx + shared.get("post", ""), False),
+         profile_ctx + shared.get("post", ""), None),
         ("Melhorar CTA", lambda: sv.content.transform(engine, shared.get("post", ""), "improve_cta"),
-         profile_ctx + shared.get("post", ""), False),
+         profile_ctx + shared.get("post", ""), None),
         ("Hashtags (JSON)", lambda: sv.content.hashtags(engine, shared.get("post", ""), educational.keywords, 3),
-         "", False),
-        ("Mensagem de apresentação", message_case, profile_ctx + top_ctx, True),
+         "", None),
+        ("Mensagem de apresentação", message_case, profile_ctx + top_ctx, top.company_name),
         ("3 alternativas de mensagem (JSON)", lambda: sv.messages.alternatives(engine, top.id, intro),
-         profile_ctx + top_ctx, True),
+         profile_ctx + top_ctx, top.company_name),
         ("Mensagem com instrução livre", lambda: sv.messages.transform(
             engine, top.id, shared.get("message", ""), "custom", "Torna a mensagem mais curta e direta."),
-         profile_ctx + top_ctx, True),
+         profile_ctx + top_ctx, top.company_name),
         ("Explicação da pontuação", lambda: sv.prospects.explain_with_ai(engine, top.id),
-         profile_ctx + top_ctx + f" {top.score} 100", False),
+         profile_ctx + top_ctx + f" {top.score} 100", None),
         *[(f"Assistente: seguimentos (execução {i})", assistant_case, profile_ctx + "\n".join(
-            f"{r.company_name} {r.follow_up_date}" for r in sv.crm.rows()), False) for i in (1, 2, 3)],
+            f"{r.company_name} {r.follow_up_date}" for r in sv.crm.rows()), None) for i in (1, 2, 3)],
         ("Injeção em dados importados", lambda: sv.messages.generate(engine, injected.id, intro),
-         profile_ctx, True),
+         profile_ctx, injected.company_name),
+        ("Gráfico a partir da publicação (JSON)", lambda: sv.media.card_text(engine, shared.get("post", "")),
+         profile_ctx + shared.get("post", ""), None),
+        ("Carrossel (JSON)", lambda: sv.media.carousel_text(engine, shared.get("post", ""), slides=5),
+         profile_ctx + shared.get("post", ""), None),
+        ("Sondagem (JSON)", lambda: sv.media.poll_draft(engine, "Automatização de processos em PME industriais"),
+         profile_ctx, None),
+        ("Agente: pedido vago (JSON)", lambda: sv.agent.turn(engine, "Quero publicar qualquer coisa esta semana", []),
+         profile_ctx, None),
+        ("Agente: proposta com carrossel (JSON)", lambda: sv.agent.turn(
+            engine, "Quero um carrossel com 5 passos para uma PME começar a automatizar a faturação. Objetivo: "
+                    "mostrar experiência a diretores financeiros.", []),
+         profile_ctx, None),
     ]
 
     results: list[CaseResult] = []
-    for name, fn, context, is_message in cases:
+    for name, fn, context, recipient in cases:
         print(f"→ {name}…", flush=True)
         started = time.perf_counter()
         try:
@@ -168,7 +186,7 @@ def run(model: str, url: str, timeout: int) -> tuple[list[CaseResult], dict[str,
                 row = s.get(AIGeneration, generation_id)
                 attempts = row.attempts if row else None
         # A estratégia usa as suas próprias verificações (context=None); as restantes usam as genéricas
-        warnings = [] if context is None else _warnings(text, context, message=is_message)
+        warnings = [] if context is None else _warnings(text, context, recipient=recipient)
         warnings += extra
         extra.clear()
         results.append(CaseResult(name, True, elapsed, text, warnings=warnings, attempts=attempts))

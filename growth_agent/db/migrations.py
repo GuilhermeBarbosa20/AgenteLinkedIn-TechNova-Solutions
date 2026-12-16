@@ -14,7 +14,7 @@ from sqlalchemy import Connection, Engine
 
 from growth_agent.db.models import Base
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class SchemaVersionError(RuntimeError):
@@ -43,9 +43,23 @@ def _migrate_to_2(conn: Connection) -> None:
     Base.metadata.create_all(conn)  # cria apenas as tabelas novas (network_contact, linkedin_post)
 
 
+def _migrate_to_3(conn: Connection) -> None:
+    """Média nas publicações: imagem, documento (PDF), vídeo ou sondagem."""
+    existing = _columns(conn, "content_post")
+    additions = {
+        "media_kind": "VARCHAR(20) NOT NULL DEFAULT 'none'",
+        "media_file": "VARCHAR(200) NOT NULL DEFAULT ''",
+        "media_meta": "JSON NOT NULL DEFAULT '{}'",
+    }
+    for column, definition in additions.items():
+        if column not in existing:
+            conn.exec_driver_sql(f"ALTER TABLE content_post ADD COLUMN {column} {definition}")
+
+
 MIGRATIONS: dict[int, Callable[[Connection], None]] = {
     1: _migrate_to_1,
     2: _migrate_to_2,
+    3: _migrate_to_3,
 }
 
 

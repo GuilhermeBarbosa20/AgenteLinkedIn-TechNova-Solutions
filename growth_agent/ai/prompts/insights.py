@@ -19,7 +19,7 @@ ROLE = (
 )
 
 
-def _stats_text(stats: Mapping[str, Any]) -> str:
+def stats_text(stats: Mapping[str, Any]) -> str:
     if not stats:
         return "Sem estatísticas importadas."
     lines = [f"Métrica principal: {stats['metric_label']} · publicações com dados: {stats['posts_with_metric']} · "
@@ -47,7 +47,7 @@ def build_plan(profile: Mapping[str, Any], *, count: int, pillars: list[str], st
     prompt = "\n\n".join([
         profile_block(profile, field_limit * 2),
         data_block("pilares_estrategia", "\n".join(f"- {p}" for p in pillars) or "(sem estratégia ativa)", 2000),
-        data_block("estatisticas_linkedin", _stats_text(stats), field_limit),
+        data_block("estatisticas_linkedin", stats_text(stats), field_limit),
         f"Propõe exatamente {count} publicações para os próximos tempos, variadas e alinhadas com o perfil e os "
         "pilares. Se houver estatísticas, privilegia os temas, formatos e comprimentos que tiveram melhor "
         "desempenho, mas inclui também alguma experimentação.",
@@ -68,7 +68,7 @@ def build_plan(profile: Mapping[str, Any], *, count: int, pillars: list[str], st
 def build_performance(profile: Mapping[str, Any], stats: Mapping[str, Any], *, field_limit: int = 4000) -> AIRequest:
     prompt = "\n\n".join([
         profile_block(profile, field_limit * 2),
-        data_block("estatisticas_linkedin", _stats_text(stats), field_limit * 2),
+        data_block("estatisticas_linkedin", stats_text(stats), field_limit * 2),
         "Analisa o desempenho destas publicações. Organiza a resposta em secções curtas: «O que os dados "
         "mostram» (só factos numéricos acima), «Hipóteses» (possíveis explicações, assinaladas como hipóteses), "
         "«Hashtags a manter, testar ou abandonar» (com base na tabela de hashtags e no perfil) e «Próximas 3 "

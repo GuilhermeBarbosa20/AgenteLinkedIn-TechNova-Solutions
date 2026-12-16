@@ -115,6 +115,10 @@ class ContentPost(TimestampMixin, Base):
     provider: Mapped[str] = mapped_column(String(20), default="manual", nullable=False)
     model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    # Média anexada (v3): none | image | document | video | poll. O ficheiro fica na pasta «media» da conta.
+    media_kind: Mapped[str] = mapped_column(String(20), default="none", server_default="none", nullable=False)
+    media_file: Mapped[str] = mapped_column(String(200), default="", server_default="", nullable=False)
+    media_meta: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}", nullable=False)
 
     metrics: Mapped[list[PostMetric]] = relationship(
         back_populates="post", cascade="all, delete-orphan", passive_deletes=True

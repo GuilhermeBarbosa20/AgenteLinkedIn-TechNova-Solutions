@@ -47,6 +47,9 @@ com IA que acelera o trabalho sem substituir o julgamento humano, regras transpa
 | Importação do LinkedIn (ficheiros oficiais) | Must | Perfil, publicações, ligações, estatísticas |
 | Análise LinkedIn | Should | Plano diário/semanal, desempenho, hashtags, rede |
 | Entrar com LinkedIn / Publicar | Could | APIs oficiais gratuitas; opcionais; dependem da aplicação do utilizador |
+| Agente IA | Should | Conversa e propostas; o utilizador decide guardar ou publicar |
+| Média (gráfico, carrossel PDF, imagem, vídeo, sondagem) | Should | Gráficos desenhados localmente; sem fotografias nem vídeos gerados |
+| Claude | Could | Opcional e pago, com a chave do utilizador; avisos de custo e de envio de dados |
 
 ## Critérios de aceitação
 
@@ -97,6 +100,12 @@ com IA que acelera o trabalho sem substituir o julgamento humano, regras transpa
 - **Dado** um regresso do LinkedIn com `state` inválido ou reutilizado, **então** nenhuma sessão é iniciada.
 - **Dado** um email do LinkedIn igual ao de uma conta existente, **então** a conta não é associada automaticamente.
 - **Dado** uma publicação aprovada, **quando** carrego em «Publicar no LinkedIn», **então** tenho de confirmar antes do envio.
+
+### Agente e média
+- **Dado** um pedido com tema, **quando** falo com o agente, **então** recebo uma proposta editável (ou perguntas, se faltar o tema).
+- **Dado** um pedido explícito de sondagem, carrossel ou gráfico, **então** a proposta traz essa média.
+- **Dado** um gráfico «número-chave», **quando** o número não está no texto, **então** passa a «frase de destaque».
+- **Dado** o modo Claude, **então** a interface indica que é pago e que os dados do pedido vão para a Anthropic.
 
 ### Transversais
 - Sem Ollama, a aplicação continua utilizável no modo de demonstração identificado.

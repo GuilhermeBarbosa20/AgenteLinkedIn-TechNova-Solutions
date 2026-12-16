@@ -186,3 +186,132 @@ class ContentPlanOutput(BaseModel):
 
     _cap_items = field_validator("items", mode="before")(_cap_list(30))
     _cap_notes = field_validator("notes", mode="before")(_cap_list(5))
+
+
+# --- Média: gráficos, carrosséis e sondagens -------------------------------------------------------
+
+def _clip(value: object, limit: int) -> object:
+    """Encurta texto demasiado longo em vez de rejeitar a resposta (os modelos ultrapassam limites com frequência)."""
+    if isinstance(value, str):
+        text = " ".join(value.split())
+        return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+    return value
+
+
+class CardContent(BaseModel):
+    """Texto de um gráfico quadrado (ver ``media/cards.py``)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    template: Literal["quote", "tips", "number", "statement"] = "statement"
+    title: str = Field(min_length=3, max_length=160)
+    lines: list[str] = Field(default_factory=list, max_length=6)
+    highlight: str = Field(default="", max_length=12)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _title(cls, value: object) -> object:
+        return _clip(value, 160)
+
+    @field_validator("lines", mode="before")
+    @classmethod
+    def _lines(cls, value: object) -> object:
+        if isinstance(value, list):
+            return [_clip(v, 120) for v in value if str(v).strip()][:6]
+        return value
+
+    @field_validator("highlight", mode="before")
+    @classmethod
+    def _highlight(cls, value: object) -> object:
+        return _clip(value or "", 12)
+
+
+class SlideContent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    title: str = Field(min_length=2, max_length=100)
+    body: str = Field(default="", max_length=420)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _title(cls, value: object) -> object:
+        return _clip(value, 100)
+
+    @field_validator("body", mode="before")
+    @classmethod
+    def _body(cls, value: object) -> object:
+        return _clip(value or "", 420)
+
+
+class CarouselContent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    slides: list[SlideContent] = Field(min_length=2, max_length=10)
+
+
+POLL_DURATIONS = {"ONE_DAY": "1 dia", "THREE_DAYS": "3 dias", "SEVEN_DAYS": "1 semana", "FOURTEEN_DAYS": "2 semanas"}
+
+
+class PollDraft(BaseModel):
+    """Sondagem do LinkedIn: pergunta até 140 caracteres, 2 a 4 opções até 30 caracteres (Poll API)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    question: str = Field(min_length=5, max_length=140)
+    options: list[str] = Field(min_length=2, max_length=4)
+    duration: Literal["ONE_DAY", "THREE_DAYS", "SEVEN_DAYS", "FOURTEEN_DAYS"] = "SEVEN_DAYS"
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def _question(cls, value: object) -> object:
+        return _clip(value, 140)
+
+    @field_validator("options", mode="before")
+    @classmethod
+    def _options(cls, value: object) -> object:
+        if isinstance(value, list):
+            cleaned = [str(_clip(v, 30)) for v in value if str(v).strip()]
+            return list(dict.fromkeys(cleaned))[:4]
+        return value
+
+    @field_validator("duration", mode="before")
+    @classmethod
+    def _duration(cls, value: object) -> object:
+        return value if value in POLL_DURATIONS else "SEVEN_DAYS"
+
+
+# --- Agente de conversa ----------------------------------------------------------------------------
+
+class AgentProposal(BaseModel):
+    """Proposta concreta do agente. Nada é gravado nem publicado sem ação do utilizador."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    title: str = Field(min_length=2, max_length=150)
+    text: str = Field(default="", max_length=3000)
+    media: Literal["none", "card", "carousel", "poll", "image", "video"] = "none"
+    card: CardContent | None = None
+    carousel: CarouselContent | None = None
+    poll: PollDraft | None = None
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _title(cls, value: object) -> object:
+        return _clip(value, 150)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> AgentProposal:
+        # Um tipo de média sem o conteúdo correspondente passa a «none» (o utilizador pode escolher depois)
+        if (self.media == "card" and self.card is None) or (self.media == "carousel" and self.carousel is None) \
+                or (self.media == "poll" and self.poll is None):
+            self.media = "none"
+        if not self.text.strip() and self.media != "poll":
+            raise ValueError("A proposta precisa de texto.")
+        return self
+
+
+class AgentTurn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    reply: str = Field(min_length=1, max_length=4000)
+    proposal: AgentProposal | None = None

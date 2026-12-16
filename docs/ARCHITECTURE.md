@@ -58,6 +58,12 @@ nunca escreve na base de dados — só o utilizador grava, aprova ou altera regi
 | `linkedin/publisher.py` | Publicação de texto (`POST /v2/ugcPosts`) com erros traduzidos. |
 | `services/linkedin_data_service.py` | Importação para a BD da conta, desempenho, hashtags, dias, comprimento, ordenação da rede, ligações de pesquisa. |
 | `services/insights_service.py` | Plano de publicações (IA + datas determinísticas), rascunhos no calendário, análise de desempenho pela IA. |
+| `ai/claude_provider.py` | Claude (opcional, pago) pelo SDK `anthropic`: raciocínio adaptativo, esforço configurável, saídas estruturadas (`output_config.format`, esquema adaptado por `claude_schema`), recurso do servidor em recusas (`fallbacks: "default"`). Chave só no `.env`. |
+| `media/cards.py` | Gráficos 1080×1080 (4 modelos, 3 paletas) e carrosséis PDF 1080×1350, desenhados com o Pillow. |
+| `services/media_service.py` | Texto dos gráficos/carrosséis/sondagens pela IA, correção determinística do «número-chave», ficheiros na pasta `media/` da conta. |
+| `services/publishing_service.py` | Publicar a partir de qualquer ponto: cria/atualiza → aprova (confirmação) → associa média → publica → marca «Publicada» e regista a publicação para análise. |
+| `services/agent_service.py` | Agente de conversa: contexto (perfil, estratégia, estatísticas, calendário) → proposta estruturada; completa a média pedida com os prompts dedicados. |
+| `ui/publish.py` | Seletor de média e diálogo «Publicar no LinkedIn», usados no criador, no calendário e no agente. |
 | `demo/seed.py` | Dados fictícios com datas relativas. |
 | `workspace.py` | Abrir/semear espaços e repor a demonstração. |
 | `ui/` | Contexto partilhado, componentes, navegação e páginas. |
@@ -92,8 +98,9 @@ publicação, «Perdido» exige motivo, mensagem aprovada/enviada exige data de 
 métricas não negativas. Datas/hora em UTC; datas de calendário em hora local (Europe/Lisbon).
 
 **Evolução do esquema:** `PRAGMA user_version` + funções numeradas em `db/migrations.py`; uma BD criada por uma
-versão mais recente é recusada com mensagem clara. Esquema atual: v2 (perfil pessoal, publicações e rede do
-LinkedIn); a migração v1 → v2 acrescenta colunas sem perder dados.
+versão mais recente é recusada com mensagem clara. Esquema atual: v3. v2: perfil pessoal, publicações e rede do
+LinkedIn; v3: média das publicações (`media_kind`, `media_file`, `media_meta`). As migrações acrescentam colunas sem
+perder dados.
 
 **Contas (`accounts.db`, separada):** `UserAccount` (email único opcional, nome, hash scrypt opcional,
 `linkedin_sub` único opcional, tipo de perfil, espaço ativo, arranque feito, tentativas falhadas, bloqueio) e
@@ -128,11 +135,17 @@ LinkedIn); a migração v1 → v2 acrescenta colunas sem perder dados.
 10. **Plano de publicações**: estatísticas determinísticas (dias com ≥ 2 publicações, hashtags com ≥ 2,
     comprimento) → IA propõe temas → origem «dados» corrigida para «perfil» se não houver estatísticas → datas
     calculadas pela aplicação → rascunhos «Em revisão» no calendário.
-11. **Publicar no LinkedIn**: só publicações aprovadas/planeadas → diálogo com visibilidade e confirmação →
-    `ugcPosts` → estado «Publicada» com o URL devolvido.
+11. **Publicar no LinkedIn**: a partir do criador, do calendário ou do agente → diálogo com o texto, a média, a
+    visibilidade e a confirmação (que aprova a publicação) → LinkedIn → estado «Publicada» com o URL devolvido.
 12. **Rede**: ligações importadas ordenadas por cargo, interesses e objetivos do perfil (sem IA) → «Preparar
     mensagem» cria o potencial cliente e abre o fluxo normal de mensagens com aprovação. Pesquisas de pessoas e
     empregos são apenas ligações para o utilizador abrir no LinkedIn.
+13. **Agente**: mensagem → contexto delimitado (perfil, estratégia, estatísticas, calendário, últimas 12
+    mensagens) → `AgentTurn` (resposta + proposta opcional) → se o utilizador pediu sondagem/carrossel/gráfico e a
+    proposta não o traz, gera-o com o prompt dedicado → o utilizador revê, guarda ou publica.
+14. **Publicar com média**: seletor de média → diálogo com pré-visualização, visibilidade e confirmação →
+    `PublishingService` (ver componentes) → `publisher.publish` (imagem/vídeo por `ugcPosts`; documento/sondagem por
+    `/rest/posts`, texto escapado no «little text format»).
 
 ## Lead Scoring
 
@@ -183,6 +196,10 @@ as NUTS II).
 - LinkedIn: `state` aleatório de uso único com validade de 10 minutos; segredo da aplicação só no `.env`; token só
   em memória; associação de contas sem confiar no email; publicação só por clique com confirmação; o único HTML
   próprio é o botão «Entrar com LinkedIn» (URL gerado e escapado pela aplicação).
+- Claude (opcional): a chave fica só no `.env` e é lida pelo SDK; nunca é guardada na configuração nem registada.
+  A interface mostra sempre que o modo é pago e que os dados do pedido vão para a Anthropic.
+- Média: nomes de ficheiro gerados pela aplicação (UUID + extensão permitida); leitura só dentro da pasta `media`
+  da conta; tipos e tamanhos validados antes de qualquer envio ao LinkedIn.
 - Ficheiros do LinkedIn: limites de tamanho comprimido/descomprimido, número de entradas e linhas (proteção
   contra «zip bombs»); nada é extraído para disco.
 
@@ -211,6 +228,9 @@ as NUTS II).
 | Autorização cancelada / `state` inválido ou expirado | Mensagem clara; `state` consumido; nenhuma conta criada |
 | Token expirado / sem permissão de publicar / limite (429) | Mensagem com a ação a tomar; nada é marcado como publicado |
 | ZIP do LinkedIn inválido, grande demais ou sem ficheiros reconhecidos | Erro claro antes de gravar |
+| Claude sem chave / chave recusada / sem crédito / sem Internet / recusa | Mensagem específica; nada é gravado; sem mudança silenciosa de modo |
+| LinkedIn recusa documento ou sondagem (403) | Mensagem a sugerir imagem ou texto; a publicação fica aprovada, não publicada |
+| Falha do LinkedIn depois de aprovar | Publicação fica «Aprovada» no calendário com a média; nada é marcado como publicado |
 
 ## Decisões técnicas
 

@@ -21,6 +21,7 @@ from growth_agent.schemas.inputs import ContentBrief
 from growth_agent.services.content_service import validate_brief
 from growth_agent.ui import components as ui
 from growth_agent.ui import navigation
+from growth_agent.ui import publish as publish_ui
 from growth_agent.ui.context import AppContext, require_context
 from growth_agent.utils.dates import today_local
 
@@ -150,13 +151,22 @@ def _result_panel(ctx: AppContext) -> None:
                 st.session_state.pop(TAGS_KEY, None)
                 st.rerun()
 
+    default_title = (brief.topic if brief else text.splitlines()[0])[:150]
+    with st.container(border=True):
+        st.markdown("**Média e publicação**")
+        selection = publish_ui.media_picker(ctx, "cc_media", text=text)
+        publish_ui.publish_controls(
+            ctx, "cc", text=text, title=st.session_state.get("cc_title") or default_title, selection=selection,
+            post_type=brief.post_type if brief else PostType.EDUCATIONAL, objective=brief.objective if brief else "",
+            pillar=brief.pillar if brief else "", origin=origin)
+
     with st.expander("Copiar texto para publicar manualmente no LinkedIn", icon=":material/content_copy:"):
         st.caption("Usa o botão de cópia no canto do bloco. A aplicação não publica nada automaticamente.")
         st.code(text, language=None, wrap_lines=True)
 
     with st.container(border=True):
         st.markdown("**Guardar**")
-        default_title = (brief.topic if brief else text.splitlines()[0])[:150]
+        st.caption("A média escolhida acima é guardada com a publicação.")
         title = st.text_input("Título interno *", value=default_title, key="cc_title", max_chars=150)
         planned = st.date_input("Data planeada (para enviar para o calendário)",
                                 value=today_local() + timedelta(days=3), min_value=today_local(),
@@ -170,17 +180,19 @@ def _result_panel(ctx: AppContext) -> None:
         provider = origin["provider"] if origin else "manual"
         model = origin["model"] if origin else ""
         version = origin["prompt_version"] if origin else ""
+        def create_with_media(status: PostStatus, planned_date=None):  # noqa: ANN001, ANN202
+            post = sv.content.create(post_data, status=status, planned_date=planned_date, origin_provider=provider,
+                                     origin_model=model, prompt_version=version)
+            publish_ui.save_media(ctx, post.id, selection)
+            return post
+
         if row.button("Guardar como rascunho", icon=":material/draft:"):
-            ok, post = ui.run_action(ctx, lambda: sv.content.create(
-                post_data, status=PostStatus.DRAFT, origin_provider=provider, origin_model=model,
-                prompt_version=version))
+            ok, post = ui.run_action(ctx, lambda: create_with_media(PostStatus.DRAFT))
             if ok:
                 ui.flash(f"Rascunho «{post.title}» guardado no calendário editorial (sem data).")
                 st.rerun()
         if row.button("Enviar para o calendário", type="primary", icon=":material/event:"):
-            ok, post = ui.run_action(ctx, lambda: sv.content.create(
-                post_data, status=PostStatus.IN_REVIEW, planned_date=planned, origin_provider=provider,
-                origin_model=model, prompt_version=version))
+            ok, post = ui.run_action(ctx, lambda: create_with_media(PostStatus.IN_REVIEW, planned))
             if ok:
                 ui.flash(f"«{post.title}» foi enviada para o calendário com o estado «Em revisão». "
                          "Aprova-a no calendário antes de a planear.")

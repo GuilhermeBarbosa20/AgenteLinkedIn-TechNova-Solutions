@@ -41,6 +41,8 @@ class Origin:
         if self.is_demo:
             return "Resposta predefinida (modo de demonstração — não foi executada IA)"
         seconds = f"{self.duration_ms / 1000:.1f}".replace(".", ",")
+        if self.provider == "claude":
+            return f"Gerado pelo Claude ({self.model}, API da Anthropic) em {seconds} s · prompt {self.prompt_version}"
         return f"Gerado pela IA local ({self.model}) em {seconds} s · prompt {self.prompt_version}"
 
 

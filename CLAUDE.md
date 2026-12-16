@@ -6,7 +6,11 @@ estado atual em `docs/PROGRESS.md`.
 ## Restrições inegociáveis
 
 - Orçamento 0 €: sem APIs pagas, contas, cartões ou alojamento pago. Só software gratuito com licença verificada.
-- Funciona localmente e sem Internet; servidor só em `localhost`; sem CDN externos; sem telemetria.
+  **Exceção decidida pelo utilizador (22/11/2026):** o modo opcional «Claude» (API da Anthropic, paga, com a chave
+  do próprio utilizador no `.env`). Tem de continuar opcional: a aplicação funciona sem ele (Ollama ou demonstração)
+  e a interface avisa sempre do custo e de que os dados do pedido são enviados à Anthropic.
+- Funciona localmente e sem Internet (exceto o modo Claude e a ligação ao LinkedIn, ambos opcionais); servidor só
+  em `localhost`; sem CDN externos; sem telemetria.
 - LinkedIn só por vias oficiais e verificadas na documentação: ficheiros que o utilizador exporta, «Sign In with
   LinkedIn using OpenID Connect» e «Share on LinkedIn» (publicar só com clique e confirmação explícitos). Nunca
   scraping, pesquisa ou recolha de perfis de terceiros, pedidos de ligação ou mensagens automáticas. Não inventar
@@ -23,7 +27,11 @@ estado atual em `docs/PROGRESS.md`.
 - Camadas: `ui/pages` só chamam `services`; serviços não importam Streamlit; SQL só via SQLAlchemy.
 - A IA nunca escreve na base de dados; o Lead Scoring é determinístico (`services/scoring.py`).
 - Novos prompts em `ai/prompts/` com identificador de versão e dados em `data_block()`.
-- Novas tarefas de IA precisam de resposta em `ai/demo_responses.py`.
+- Novas tarefas de IA precisam de resposta em `ai/demo_responses.py` e têm de funcionar com os três fornecedores
+  (Ollama, Claude e demonstração). Esquemas de saída: o Claude não aceita `minLength`/`maxLength`/limites numéricos
+  (`claude_schema()` remove-os; a validação Pydantic faz-se depois).
+- Média: a IA só escreve o texto; os gráficos/PDF são desenhados em `media/cards.py`. Publicar é sempre ação do
+  utilizador com confirmação (`services/publishing_service.py`, `ui/publish.py`).
 - Erros de domínio: `services/errors.py` (mensagens prontas a mostrar). Na interface, usar `ui.run_action`.
 - Alterar o esquema: nova função em `db/migrations.py` e incrementar `SCHEMA_VERSION`.
 - Contas em `data/runtime/accounts.db` (`accounts/`); dados de cada conta em `data/runtime/users/<id>/`

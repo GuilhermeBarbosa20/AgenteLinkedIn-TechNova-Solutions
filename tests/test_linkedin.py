@@ -256,6 +256,9 @@ class FakeSession:
     def get(self, url, **kwargs):  # noqa: ANN001, ANN003, ANN201
         return self._next(method="GET", url=url, **kwargs)
 
+    def request(self, method, url, **kwargs):  # noqa: ANN001, ANN003, ANN201
+        return self._next(method=method, url=url, **kwargs)
+
 
 SETTINGS = LinkedInSettings(client_id="id-teste", client_secret="segredo-teste")
 
@@ -268,6 +271,15 @@ def test_settings_from_env(monkeypatch):
     monkeypatch.setenv("LINKEDIN_CLIENT_SECRET", "def")
     settings = LinkedInSettings.from_env()
     assert settings.configured and settings.can_publish
+
+
+def test_settings_are_read_from_the_env_file_before_login(tmp_path, monkeypatch):
+    # Erro encontrado ao configurar a app real: a página de entrada não lia o .env
+    env = tmp_path / ".env"
+    env.write_text("LINKEDIN_CLIENT_ID=id-do-ficheiro\nLINKEDIN_CLIENT_SECRET=segredo-do-ficheiro\n", encoding="utf-8")
+    monkeypatch.setenv("GROWTH_AGENT_ENV_FILE", str(env))
+    settings = LinkedInSettings.from_env()
+    assert settings.configured and settings.client_id == "id-do-ficheiro"
 
 
 def test_authorization_url_has_no_secret():

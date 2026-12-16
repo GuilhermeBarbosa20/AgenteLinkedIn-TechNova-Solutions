@@ -17,7 +17,7 @@ from sqlalchemy import delete, func, select
 
 from growth_agent.db import Database
 from growth_agent.db.models import CompanyProfile, LinkedInPost, NetworkContact
-from growth_agent.linkedin.export_import import AnalyticsImport, LinkedInExport
+from growth_agent.linkedin.export_import import AnalyticsImport, LinkedInExport, post_key
 from growth_agent.services import scoring
 from growth_agent.services.errors import NotFound
 from growth_agent.services.prospect_service import ProspectService
@@ -186,6 +186,20 @@ class LinkedInDataService:
             data["products_services"] = "; ".join(export.skills[:12])
         return {k: v for k, v in data.items() if v}
 
+    def record_app_post(self, *, url: str, text: str, published_on: date) -> LinkedInPost:
+        """Regista uma publicação feita através da aplicação. As estatísticas chegam depois pela exportação
+        oficial (associadas pelo URL ou, se for única nesse dia, pela data)."""
+        key = post_key(url) if url else ""
+        with self.db.session() as s:
+            row = s.scalars(select(LinkedInPost).where(LinkedInPost.post_key == key)).first() if key else None
+            if row is None:
+                row = LinkedInPost(post_key=key, url=url, published_on=published_on, text=text, source="app")
+                s.add(row)
+            else:
+                row.text = row.text or text
+            s.flush()
+            return row
+
     def counts(self) -> dict[str, int]:
         with self.db.session() as s:
             return {
@@ -193,6 +207,8 @@ class LinkedInDataService:
                 "posts": int(s.scalar(select(func.count(LinkedInPost.id))) or 0),
                 "posts_with_metrics": int(s.scalar(select(func.count(LinkedInPost.id)).where(
                     (LinkedInPost.impressions.is_not(None)) | (LinkedInPost.engagements.is_not(None)))) or 0),
+                "app_posts": int(s.scalar(select(func.count(LinkedInPost.id)).where(
+                    LinkedInPost.source == "app")) or 0),
             }
 
     def delete_imported(self) -> None:

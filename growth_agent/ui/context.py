@@ -18,10 +18,11 @@ import streamlit as st
 from growth_agent.accounts.models import UserAccount
 from growth_agent.accounts.service import AccountService
 from growth_agent.ai.base import ProviderStatus
+from growth_agent.ai.claude_provider import api_key_configured
 from growth_agent.ai.engine import AIEngine
 from growth_agent.ai.factory import build_provider
 from growth_agent.config import AppConfig, ConfigStore, data_dir, default_store
-from growth_agent.constants import Workspace
+from growth_agent.constants import AIMode, Workspace
 from growth_agent.db import Database
 from growth_agent.linkedin.oauth import LinkedInSettings, LinkedInToken
 from growth_agent.services.container import Services, build_engine, build_services
@@ -184,9 +185,17 @@ def _provider_status(mode: str, url: str, model: str) -> ProviderStatus:
     return build_provider(config).status()
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _claude_status(model: str, key_present: bool) -> ProviderStatus:  # noqa: ARG001 — a chave entra só na chave da cache
+    return build_provider(AppConfig(ai_mode=AIMode.CLAUDE, claude_model=model)).status()
+
+
 def provider_status(config: AppConfig) -> ProviderStatus:
+    if config.ai_mode == AIMode.CLAUDE:
+        return _claude_status(config.claude_model, api_key_configured())
     return _provider_status(config.ai_mode.value, config.ollama_url, config.ollama_model)
 
 
 def clear_provider_status() -> None:
     _provider_status.clear()
+    _claude_status.clear()

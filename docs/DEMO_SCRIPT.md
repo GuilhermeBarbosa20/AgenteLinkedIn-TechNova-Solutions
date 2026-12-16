@@ -61,7 +61,7 @@ regiões Norte e Centro este trimestre. Vou mostrar como o produto a leva do per
    configuração inicial; a versão local é um diferenciador para setores sensíveis.
 9. **O que farias diferente com mais tempo?** Streaming de respostas, avaliação sistemática de modelos em PT-PT e
    testes com utilizadores reais antes de qualquer nova funcionalidade.
-10. **Como testaste?** 286 testes automáticos (unitários, integração e interface) que não dependem do Ollama, um
+10. **Como testaste?** 336 testes automáticos (unitários, integração e interface) que não dependem do Ollama, um
     teste com o modelo real e um script de avaliação com pedidos fixos. A avaliação revelou que o modelo inventava
     nomes de remetentes e ofertas e que o assistente chegou a negar seguimentos em atraso; corrigi em três
     iterações de prompts e passei os factos para a aplicação (docs/evaluations/).
@@ -70,6 +70,5 @@ regiões Norte e Centro este trimestre. Vou mostrar como o produto a leva do per
 12. **Porque é que as estatísticas vêm por ficheiro e não pela API?** Verifiquei a documentação oficial: a
     permissão de estatísticas das publicações só é dada a organizações aprovadas pelo LinkedIn. A exportação
     oficial dá os mesmos números ao próprio utilizador, sem custos nem riscos para a conta.
-13. **O login com LinkedIn funciona?** Está implementado segundo a documentação (OpenID Connect) e testado com
-    respostas simuladas; para o usar é preciso criar uma aplicação gratuita no LinkedIn Developer Portal. Não o
-    apresento como testado com o LinkedIn real.
+13. **O login com LinkedIn funciona?** Sim: verificado com uma aplicação real no LinkedIn Developer Portal
+    (gratuita). A publicação segue a documentação oficial, mas só foi testada com respostas simuladas.

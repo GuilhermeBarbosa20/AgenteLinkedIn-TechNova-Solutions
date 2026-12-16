@@ -173,7 +173,8 @@ def feedback_widget(ctx: AppContext, generation_id: int | None, key: str) -> Non
 
 def show_ai_error(ctx: AppContext, exc: AIError) -> None:
     st.error(exc.user_message, icon=":material/error:")
-    if ctx.config.ai_mode == AIMode.LOCAL and exc.code in {AIErrorCode.NOT_RUNNING, AIErrorCode.MODEL_MISSING}:
+    if ctx.config.ai_mode != AIMode.DEMO and exc.code in {AIErrorCode.NOT_RUNNING, AIErrorCode.MODEL_MISSING,
+                                                          AIErrorCode.NOT_CONFIGURED}:
         st.info("Nada foi guardado. Podes tentar novamente ou mudar para o modo de demonstração nas Definições "
                 "(as respostas passam a ser predefinidas e identificadas como tal).", icon=":material/info:")
         navigation.link("definicoes", "Abrir Definições", ":material/settings:")
@@ -204,6 +205,8 @@ def run_action(ctx: AppContext, fn: Callable[[], Any], *, spinner: str | None = 
 def ai_spinner_text(ctx: AppContext, action: str) -> str:
     if ctx.config.ai_mode == AIMode.LOCAL:
         return f"{action} com a IA local ({ctx.config.ollama_model})… pode demorar alguns segundos."
+    if ctx.config.ai_mode == AIMode.CLAUDE:
+        return f"{action} com o Claude ({ctx.config.claude_model})… pode demorar alguns segundos."
     return f"{action} (modo de demonstração)…"
 
 
@@ -226,10 +229,13 @@ def sidebar(ctx: AppContext) -> None:
         status = provider_status(ctx.config)
         if ctx.config.ai_mode == AIMode.DEMO:
             st.info("Modo de demonstração — respostas predefinidas", icon=":material/smart_toy:")
+        elif status.available and ctx.config.ai_mode == AIMode.CLAUDE:
+            st.success(f"Claude — {status.model} (pago, envia dados à Anthropic)", icon=":material/psychology:")
         elif status.available:
             st.success(f"IA local — {status.model}", icon=":material/memory:")
         else:
-            st.error("IA local indisponível", icon=":material/cloud_off:")
+            st.error("Claude indisponível" if ctx.config.ai_mode == AIMode.CLAUDE else "IA local indisponível",
+                     icon=":material/cloud_off:")
             st.caption(status.message)
         if ctx.linkedin_token is not None:
             st.success("LinkedIn ligado nesta sessão", icon=":material/link:")

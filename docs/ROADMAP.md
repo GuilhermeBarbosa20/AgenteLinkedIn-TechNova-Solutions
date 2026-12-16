@@ -10,7 +10,13 @@ mensagens com aprovação humana; CRM; dashboard; assistente; modo de demonstra�
 
 Contas locais com dados separados; perfil pessoal ou de empresa; importação dos ficheiros oficiais do LinkedIn;
 plano de publicações, desempenho, hashtags e rede; Entrar com LinkedIn e Publicar (APIs oficiais gratuitas,
-opcionais, ainda por testar com credenciais reais); 286 testes automáticos.
+opcionais; login verificado com o LinkedIn real, publicação por testar); 294 testes automáticos.
+
+## Fase 1c — Agente, média e Claude opcional (concluída localmente)
+
+Agente de conversa que propõe publicações; gráficos e carrosséis desenhados pela aplicação; imagem e vídeo próprios;
+sondagens; publicação com média a partir do criador, do calendário e do agente; Claude como fornecedor opcional e
+pago; 336 testes automáticos.
 
 ## Fase 2 — Validação com utilizadores (próximos 1–2 meses)
 
